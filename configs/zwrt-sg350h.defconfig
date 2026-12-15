@@ -1,0 +1,11 @@
+# ZWRT / STAR SG350H 纯净版种子配置
+# 用法：cp configs/zwrt-sg350h.defconfig zwrt/.config && cd zwrt && make defconfig
+# 只选设备，其余包（NPU 加速、PON 工具、LuCI、防火墙等）全部由 ZWRT 的
+# target/linux/zte/zx279133/target.mk 与 image/pon-onus.mk 默认包自动展开。
+
+CONFIG_TARGET_zte=y
+CONFIG_TARGET_zte_zx279133=y
+CONFIG_TARGET_zte_zx279133_DEVICE_star_sg350h=y
+
+# 可选：让固件版本号带上机型标识（不需要就保持注释）
+# CONFIG_VERSION_NUMBER="ZWRT-SG350H"
