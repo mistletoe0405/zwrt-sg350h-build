@@ -9,9 +9,9 @@ on:
         required: true
         default: fxfall/ZWRT
       zwrt_ref:
-        description: "分支 / tag / commit"
+        description: "要编译的分支 / tag / commit（默认锁定 44bd614；想跟最新就填 next）"
         required: true
-        default: next
+        default: 44bd6145ddebf6e445fcff20ab23efc170bd88e0
       jobs:
         description: "编译并发数（标准 runner 建议 4）"
         required: true
@@ -53,10 +53,14 @@ jobs:
           REPO: ${{ inputs.zwrt_repo }}
           REF: ${{ inputs.zwrt_ref }}
         run: |
-          if ! git clone --depth 1 --branch "$REF" "https://github.com/$REPO.git" zwrt; then
-            git clone "https://github.com/$REPO.git" zwrt
-            git -C zwrt checkout "$REF"
+          # 兼容分支名、tag 和裸 commit SHA：直接 fetch 目标对象后 checkout FETCH_HEAD
+          git init -q zwrt
+          git -C zwrt remote add origin "https://github.com/$REPO.git"
+          if ! git -C zwrt fetch --depth 1 origin "$REF"; then
+            echo "shallow fetch 失败，回退到完整 fetch"
+            git -C zwrt fetch origin "$REF"
           fi
+          git -C zwrt checkout -q FETCH_HEAD
           git -C zwrt log -1 --oneline
           echo "ZWRT_SHA=$(git -C zwrt rev-parse --short HEAD)" >> "$GITHUB_ENV"
           echo "BUILD_DATE=$(date -u +%Y%m%d)" >> "$GITHUB_ENV"
@@ -125,20 +129,32 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+      - name: 生成 Release 说明（含最近提交）
+        run: |
+          cd zwrt
+          {
+            echo "ZWRT \`${{ inputs.zwrt_ref }}\` @ \`$ZWRT_SHA\`"
+            echo ""
+            echo "设备：STAR SG350H（ZTE ZX279133）"
+            echo "构建：GitHub Actions run #${{ github.run_number }}，$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            echo ""
+            echo "## 本次编译对应的最近提交"
+            echo ""
+            git log --pretty='- `%h` %s（%an, %ad）' --date=short -n 15
+            echo ""
+            echo "## 刷机提醒"
+            echo ""
+            echo "- 本包只有 \`sysupgrade.bin\`（正式固件）；刷前备份 \`env\` / \`kernel\` / \`ubi\`，全程不断电。"
+            echo "- 校验：\`sha256sum -c SHA256SUMS.txt\`"
+          } > "$GITHUB_WORKSPACE/release-body.md"
+          head -40 "$GITHUB_WORKSPACE/release-body.md"
+
       - name: 发布 Release（自动附固件与 sha256）
         uses: softprops/action-gh-release@v2
         with:
           tag_name: sg350h-${{ env.BUILD_DATE }}-${{ env.ZWRT_SHA }}-r${{ github.run_number }}
           name: ZWRT SG350H 纯净版 ${{ env.BUILD_DATE }} (ZWRT ${{ env.ZWRT_SHA }})
-          body: |
-            ZWRT `${{ inputs.zwrt_ref }}` @ `${{ env.ZWRT_SHA }}`
-            设备：STAR SG350H（ZTE ZX279133）
-            构建：GitHub Actions run #${{ github.run_number }}
-
-            刷机提醒：本包只有 `sysupgrade.bin`（正式固件）；
-            刷前务必备份 `env` / `kernel` / `ubi` 分区，全程不断电；
-            如需 initramfs 救砖镜像，把 workflow 汇总步骤改回带 `*.itb` 的写法重跑。
-            校验：`sha256sum -c SHA256SUMS.txt`
+          body_path: ${{ github.workspace }}/release-body.md
           files: |
             zwrt/out/*sysupgrade.bin
             zwrt/out/SHA256SUMS.txt
