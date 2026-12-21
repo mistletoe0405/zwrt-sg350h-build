@@ -29,11 +29,10 @@ configs/zwrt-sg350h.defconfig             # .config 种子（只选设备）
    - `jobs` = `4`（标准 runner 4 核 / 16G）
 2. 首次约 1–2 小时（工具链全量编译）；`dl` 目录有缓存后二次构建明显变快。
 3. 构建完成，下载 Artifacts `ZWRT-SG350H-stock-<run号>`，内含：
-   - `...sysupgrade.bin` —— 正式刷机包
-   - `...initramfs...itb` —— 内存引导镜像（试跑 / 救砖）
-   - `SHA256SUMS.txt`、`sha256sums`、`config-sg350h.txt`（本次实际 .config，便于复现）
+   - `...sysupgrade.bin` —— 唯一交付的正式刷机包
+   - `SHA256SUMS.txt`、`config-sg350h.txt`（本次实际 .config，便于复现）
 4. 同时 **Releases** 页会自动生成一条 Release，tag 形如
-   `sg350h-20261215-<ZWRT commit前7位>-r<run号>`，附件即上述固件与校验文件，可直接分享下载链接。
+   `sg350h-<日期>-<ZWRT commit前7位>-r<run号>`，附件即上述固件与校验文件，可直接分享下载链接。
 
 > Release 用的是 Actions 内置 `GITHUB_TOKEN`，workflow 已声明 `permissions: contents: write`；
 > 若仓库策略把 workflow 权限设为「只读」，这一步会报 403，去 Settings → Actions → General →
@@ -52,13 +51,21 @@ make -j$(nproc) V=s
 
 （`make defconfig` 会自动展开该机型默认包，所以不需要手写全量 `.config`。）
 
+## 为什么编译目录里会有两个文件
+
+SG350H 属于 `zte-xgpon-onu-zxboot-ubi`：
+
+- `*sysupgrade.bin` —— 正式固件（sysupgrade-tar），**刷这个**；
+- `*initramfs*.itb` —— 内存引导的临时系统，重启即消失，只用于救砖 / 首次验证。
+
+本流水线默认只把 `sysupgrade.bin` 放进 Artifacts 与 Release，所以下载包里只有一个固件文件。
+
 ## 必须知道的限制
 
 - **磁盘**：Actions 默认约 14G 可用，workflow 已清理预装 SDK；纯净版比带插件宽松，但失败仍先看 `No space left on device`。
 - **并发**：16G 内存机器 `jobs=4` 最稳；报 `internal compiler error` 或进程被杀时降到 2（或 `-j1` 单线程重试）。
 - **网络**：feeds 与源码包都在境外，偶尔 `feeds update` 超时，直接重跑 workflow 即可（已用 `--depth 1` 与 dl 缓存）。
 - **刷机风险**：SG350H 走免拆、`kernel1` FIT 槽 + `sysupgrade`。务必先备份 `env`、`kernel`、`ubi` 分区，全程不断电；本流水线只负责“编出来”，不负责“刷进去”。
-- **不打包外带软件包**：产物只收 `bin/targets` 下的固件；如需要 `bin/packages` 里的 apk/ipk，自行加一步上传。
 - **Release 失败不影响固件**：Release 步骤在 Artifacts 之后，即使 403 或 tag 冲突，固件也已在 Artifacts 里可下载。
 
 ## 常见改法
@@ -66,3 +73,4 @@ make -j$(nproc) V=s
 - **换机型**（F7005MV3、G7615 等）：把 `CONFIG_TARGET_zte_zx279133_DEVICE_star_sg350h=y` 换成对应设备符号，设备列表见 `target/linux/zte/image/pon-onus.mk` 的 `TARGET_DEVICES`。
 - **要完全可复现**：把 `zwrt_ref` 改成具体 commit（`<sha>`），并在 README 记录。
 - **加插件**：往 `feeds.conf` 追加源 + 在 defconfig 里加 `CONFIG_PACKAGE_xxx=y`，其余流程不变。
+- **要 initramfs 救砖镜像**：把「汇总固件」步骤里的 `find ... -name '*sysupgrade.bin'` 换成 `-name '*sysupgrade.bin' -o -name '*.itb'`，Release 附件也加回 `zwrt/out/*.itb`。

@@ -100,19 +100,21 @@ jobs:
           cd zwrt
           make -j"$JOBS" V=s
 
-      - name: 汇总固件
+      - name: 汇总固件（只取 sysupgrade.bin）
         run: |
           cd zwrt
           mkdir -p out
           cp -v .config out/config-sg350h.txt || true
-          find bin/targets -maxdepth 4 -type f \( -name '*.bin' -o -name '*.itb' -o -name 'sha256sums' \) -exec cp -v {} out/ \;
+          # 只要正式刷机包；如果也想保留 initramfs 救砖镜像，把下面一行换成：
+          # find bin/targets -maxdepth 4 -type f \( -name '*sysupgrade.bin' -o -name '*.itb' \) -exec cp -v {} out/ \;
+          find bin/targets -maxdepth 4 -type f -name '*sysupgrade.bin' -exec cp -v {} out/ \;
           ls -lh out
 
       - name: 生成 sha256 校验文件
         run: |
           cd zwrt/out
           rm -f SHA256SUMS.txt
-          sha256sum *.bin *.itb > SHA256SUMS.txt 2>/dev/null || true
+          sha256sum *.bin > SHA256SUMS.txt 2>/dev/null || true
           cat SHA256SUMS.txt
 
       - name: 上传 Artifacts
@@ -133,12 +135,12 @@ jobs:
             设备：STAR SG350H（ZTE ZX279133）
             构建：GitHub Actions run #${{ github.run_number }}
 
-            刷机提醒：先用 `initramfs.itb` 内存引导验证，再写 `sysupgrade.bin`；
-            刷前务必备份 `env` / `kernel` / `ubi` 分区，全程不断电。
+            刷机提醒：本包只有 `sysupgrade.bin`（正式固件）；
+            刷前务必备份 `env` / `kernel` / `ubi` 分区，全程不断电；
+            如需 initramfs 救砖镜像，把 workflow 汇总步骤改回带 `*.itb` 的写法重跑。
             校验：`sha256sum -c SHA256SUMS.txt`
           files: |
-            zwrt/out/*.bin
-            zwrt/out/*.itb
+            zwrt/out/*sysupgrade.bin
             zwrt/out/SHA256SUMS.txt
             zwrt/out/config-sg350h.txt
           fail_on_unmatched_files: false
