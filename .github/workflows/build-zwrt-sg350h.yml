@@ -1,6 +1,7 @@
 name: Build ZWRT - STAR SG350H (stock)
 
 # 纯净版：只用 ZWRT 自带的 target 默认包与 feeds，不追加任何第三方插件源。
+# 触发方式：① 手动 workflow_dispatch；② 推送改动到 configs/、本文件或 trigger.txt。
 on:
   workflow_dispatch:
     inputs:
@@ -16,9 +17,19 @@ on:
         description: "编译并发数（标准 runner 建议 4）"
         required: true
         default: "4"
+  push:
+    branches: [main]
+    paths:
+      - 'configs/**'
+      - '.github/workflows/build-zwrt-sg350h.yml'
+      - 'trigger.txt'
 
 env:
   TZ: Asia/Shanghai
+  # 手动触发用输入值，push 触发时自动回落到下面这组默认值
+  ZWRT_REPO: ${{ inputs.zwrt_repo || 'fxfall/ZWRT' }}
+  ZWRT_REF: ${{ inputs.zwrt_ref || '44bd6145ddebf6e445fcff20ab23efc170bd88e0' }}
+  JOBS: ${{ inputs.jobs || '4' }}
 
 # 自动发 Release 需要写 contents 权限
 permissions:
@@ -49,16 +60,14 @@ jobs:
             zlib1g-dev file wget ccache subversion
 
       - name: 拉取 ZWRT 源码
-        env:
-          REPO: ${{ inputs.zwrt_repo }}
-          REF: ${{ inputs.zwrt_ref }}
         run: |
           # 兼容分支名、tag 和裸 commit SHA：直接 fetch 目标对象后 checkout FETCH_HEAD
+          echo "源码：$ZWRT_REPO @ $ZWRT_REF"
           git init -q zwrt
-          git -C zwrt remote add origin "https://github.com/$REPO.git"
-          if ! git -C zwrt fetch --depth 1 origin "$REF"; then
+          git -C zwrt remote add origin "https://github.com/$ZWRT_REPO.git"
+          if ! git -C zwrt fetch --depth 1 origin "$ZWRT_REF"; then
             echo "shallow fetch 失败，回退到完整 fetch"
-            git -C zwrt fetch origin "$REF"
+            git -C zwrt fetch origin "$ZWRT_REF"
           fi
           git -C zwrt checkout -q FETCH_HEAD
           git -C zwrt log -1 --oneline
@@ -70,9 +79,9 @@ jobs:
         uses: actions/cache@v4
         with:
           path: zwrt/dl
-          key: zwrt-dl-${{ inputs.zwrt_repo }}-${{ inputs.zwrt_ref }}-${{ github.run_id }}
+          key: zwrt-dl-${{ env.ZWRT_REF }}-${{ github.run_id }}
           restore-keys: |
-            zwrt-dl-${{ inputs.zwrt_repo }}-${{ inputs.zwrt_ref }}-
+            zwrt-dl-${{ env.ZWRT_REF }}-
 
       - name: 更新并安装 feeds（保持仓库原样，不追加源）
         run: |
@@ -98,8 +107,6 @@ jobs:
           make download -j8 V=s
 
       - name: 开始编译
-        env:
-          JOBS: ${{ inputs.jobs }}
         run: |
           cd zwrt
           make -j"$JOBS" V=s
@@ -133,7 +140,7 @@ jobs:
         run: |
           cd zwrt
           {
-            echo "ZWRT \`${{ inputs.zwrt_ref }}\` @ \`$ZWRT_SHA\`"
+            echo "ZWRT \`$ZWRT_REF\` @ \`$ZWRT_SHA\`"
             echo ""
             echo "设备：STAR SG350H（ZTE ZX279133）"
             echo "构建：GitHub Actions run #${{ github.run_number }}，$(date -u +%Y-%m-%dT%H:%M:%SZ)"
