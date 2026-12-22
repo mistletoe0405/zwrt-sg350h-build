@@ -1,4 +1,4 @@
-# ZWRT / STAR SG350H 种子配置（纯净底座 + ZMesh）
+# ZWRT / STAR SG350H 种子配置（纯净底座 + ZMesh + 推荐插件组）
 # 用法：cp configs/zwrt-sg350h.defconfig zwrt/.config && cd zwrt && make defconfig
 # 设备以外的包（NPU 加速、PON 工具、LuCI、防火墙等）由 ZWRT 的
 # target/linux/zte/zx279133/target.mk 与 image/pon-onus.mk 默认包自动展开。
@@ -8,20 +8,39 @@ CONFIG_TARGET_zte_zx279133=y
 CONFIG_TARGET_zte_zx279133_DEVICE_star_sg350h=y
 
 # ---- ZMesh（源码内置 package/fxfall/zmesh，无需新增 feed）----
-# zmeshd-ir  : 协议翻译引擎 libzmeshd_ir + 机型 profile
-# zmeshd     : Mesh 主控守护进程（依赖 ip-bridge、zmeshd-ir）
-# zmesh-ctl  : JSON-RPC 命令行工具
-# luci-app-zmesh : LuCI 25.12 管理界面（依赖 luci-base、rpcd-mod-ucode、zmeshd、zmesh-ctl）
 CONFIG_PACKAGE_zmeshd-ir=y
 CONFIG_PACKAGE_zmeshd=y
 CONFIG_PACKAGE_zmesh-ctl=y
 CONFIG_PACKAGE_luci-app-zmesh=y
 CONFIG_PACKAGE_luci-i18n-zmesh-zh-cn=y
-
-# 7 个协议模块全部静态编入 zmeshd-ir（EasyMesh / TP-Link TPDS / ZTE OEM / ZML2 / ZMesh-Ext / owrt_ubus / AiMesh）
+# 7 个协议模块全部静态编入 zmeshd-ir（EasyMesh / TPDS / ZTE OEM / ZML2 / ZMesh-Ext / owrt_ubus / AiMesh）
 CONFIG_ZMESH_BUILD_FULL=y
-# 允许运行时 dlopen /usr/lib/zmesh/modules/*.so（配合 zmesh-mod-* 子包按需安装）
+# 保留运行时 dlopen /usr/lib/zmesh/modules/*.so
 CONFIG_ZMESH_ENABLE_DLOPEN=y
+
+# ---- 推荐插件组：全部纯软件，适配 ZX279133 PON 网关 ----
+# 智能分流 + NPU XDP 直通（Prism 2.0）
+CONFIG_PACKAGE_luci-app-prism=y
+# ZTE IPTV 全套：专网 PPPoE 持久拨号 / 二层硬快转 / IGMP+MLD 代理 / 组播转 HTTP
+CONFIG_PACKAGE_luci-app-zte-iptv=y
+CONFIG_PACKAGE_zte-iptv-omcproxy=y
+CONFIG_PACKAGE_zte-iptv-msd=y
+# NPU 协同 L7 行为审计（TLS SNI / HTTP Host / QUIC）
+CONFIG_PACKAGE_zte-audit=y
+CONFIG_PACKAGE_luci-app-zte-audit=y
+# 从 GitHub Releases 检测并在线升级固件（与本仓库 Release 流程配套）
+CONFIG_PACKAGE_fwupdate=y
+CONFIG_PACKAGE_luci-app-fwupdate=y
+# Lumen 纯 C 边缘网关：DDNS / ACME 证书 / 反代 / 端口转发
+CONFIG_PACKAGE_luci-app-lumen=y
+
+# ---- 明确不选的（依赖特定硬件或与上面角色冲突）----
+# zmesh-agent      受控端代理，与 zmeshd 主控角色二选一
+# zmesh-prplmesh   原版 EasyMesh feed，与 ZMesh 功能重叠
+# zte-fttrd / zte-miniolt / luci-app-zte-fttr   仅 FTTR 主光猫机型
+# zte-fwslot / luci-app-zte-fwslot              SG350H 单槽 zxboot-ubi，无双槽可管理
+# zte-wlan-caldata                              SG350H 无 Wi-Fi 射频
+# luci-app-lxc                                 内存与存储开销大，按需再加
 
 # 可选：让固件版本号带上机型标识（不需要就保持注释）
 # CONFIG_VERSION_NUMBER="ZWRT-SG350H"
