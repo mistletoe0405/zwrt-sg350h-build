@@ -1,11 +1,27 @@
-# ZWRT / STAR SG350H 纯净版种子配置
+# ZWRT / STAR SG350H 种子配置（纯净底座 + ZMesh）
 # 用法：cp configs/zwrt-sg350h.defconfig zwrt/.config && cd zwrt && make defconfig
-# 只选设备，其余包（NPU 加速、PON 工具、LuCI、防火墙等）全部由 ZWRT 的
+# 设备以外的包（NPU 加速、PON 工具、LuCI、防火墙等）由 ZWRT 的
 # target/linux/zte/zx279133/target.mk 与 image/pon-onus.mk 默认包自动展开。
 
 CONFIG_TARGET_zte=y
 CONFIG_TARGET_zte_zx279133=y
 CONFIG_TARGET_zte_zx279133_DEVICE_star_sg350h=y
+
+# ---- ZMesh（源码内置 package/fxfall/zmesh，无需新增 feed）----
+# zmeshd-ir  : 协议翻译引擎 libzmeshd_ir + 机型 profile
+# zmeshd     : Mesh 主控守护进程（依赖 ip-bridge、zmeshd-ir）
+# zmesh-ctl  : JSON-RPC 命令行工具
+# luci-app-zmesh : LuCI 25.12 管理界面（依赖 luci-base、rpcd-mod-ucode、zmeshd、zmesh-ctl）
+CONFIG_PACKAGE_zmeshd-ir=y
+CONFIG_PACKAGE_zmeshd=y
+CONFIG_PACKAGE_zmesh-ctl=y
+CONFIG_PACKAGE_luci-app-zmesh=y
+CONFIG_PACKAGE_luci-i18n-zmesh-zh-cn=y
+
+# 7 个协议模块全部静态编入 zmeshd-ir（EasyMesh / TP-Link TPDS / ZTE OEM / ZML2 / ZMesh-Ext / owrt_ubus / AiMesh）
+CONFIG_ZMESH_BUILD_FULL=y
+# 允许运行时 dlopen /usr/lib/zmesh/modules/*.so（配合 zmesh-mod-* 子包按需安装）
+CONFIG_ZMESH_ENABLE_DLOPEN=y
 
 # 可选：让固件版本号带上机型标识（不需要就保持注释）
 # CONFIG_VERSION_NUMBER="ZWRT-SG350H"
