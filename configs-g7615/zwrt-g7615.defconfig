@@ -1,0 +1,19 @@
+# ZWRT / ZTE ZXHN G7615（V1）种子配置 —— 纯净版，不加任何额外插件
+# 设备 profile：target/linux/zte/image/pon-onus.mk 中的 Device/zte_g7615
+#   ZX279132 + Syzygy U-Boot 2025.01-m6.16，双 UBI（kernel FIT + rootfs UBI + rootfs_data UBI）
+#   DTS: zx279132-zte-g7615.dts    board_name: zte,g7615
+# 设备默认包（MT7915/MT7916 Wi-Fi、wpad-openssl、zte-wlan-caldata、prplmesh 网格）
+# 由 DEVICE_PACKAGES 自动展开，无需在这里写。
+
+CONFIG_TARGET_zte=y
+CONFIG_TARGET_zte_zx279133=y
+CONFIG_TARGET_zte_zx279133_DEVICE_zte_g7615=y
+
+# ---- 明确不选的 ----
+# 本机型只有 zte_g7615（V1）这一个 profile 匹配；G7615V2 / G7615A / G7615AV5 是另外的
+# profile（zx279133-zte-g7615v2 等），DTS 与分区完全不同，不能混用。
+# zte-fttrd / luci-app-zte-fttr   仅 V2（FTTR 主光猫）机型使用
+# zte-fwslot / luci-app-zte-fwslot Syzygy 双 UBI 由 U-Boot 自身管理槽位，不装该包
+
+# 可选：让固件版本号带上机型标识（不需要就保持注释）
+# CONFIG_VERSION_NUMBER="ZWRT-G7615"
