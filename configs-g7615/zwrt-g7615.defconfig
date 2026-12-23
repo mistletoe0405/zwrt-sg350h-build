@@ -1,0 +1,25 @@
+# ZWRT / ZTE G7615 V1（ZX279132，Syzygy 双 UBI）种子配置
+# 底座 = 已验证的 44bd614 设备默认包；只追加 ZMesh，不追加推荐插件组。
+# 用法：cp configs-g7615/zwrt-g7615.defconfig zwrt/.config && cd zwrt && make defconfig
+# 设备以外的包（NPU 加速、PON 工具、LuCI、Wi-Fi、prplmesh 等）由
+# target/linux/zte/image/pon-onus.mk 的 Device/zte_g7615 默认包自动展开。
+
+CONFIG_TARGET_zte=y
+CONFIG_TARGET_zte_zx279133=y
+CONFIG_TARGET_zte_zx279133_DEVICE_zte_g7615=y
+
+# ---- ZMesh（源码内置 package/fxfall/zmesh，无需新增 feed）----
+CONFIG_PACKAGE_zmeshd-ir=y
+CONFIG_PACKAGE_zmeshd=y
+CONFIG_PACKAGE_zmesh-ctl=y
+CONFIG_PACKAGE_luci-app-zmesh=y
+CONFIG_PACKAGE_luci-i18n-zmesh-zh-cn=y
+# 7 个协议模块全部静态编入 zmeshd-ir（EasyMesh / TPDS / ZTE OEM / ZML2 / ZMesh-Ext / owrt_ubus / AiMesh）
+CONFIG_ZMESH_BUILD_FULL=y
+# 保留运行时 dlopen /usr/lib/zmesh/modules/*.so
+CONFIG_ZMESH_ENABLE_DLOPEN=y
+
+# ---- 明确不选的 ----
+# zmesh-agent      受控端代理，与 zmeshd 主控角色二选一
+# zmesh-prplmesh   原版 EasyMesh feed，与 ZMesh 功能重叠（设备默认的 prplmesh 保留不动）
+# 本次不加 luci-app-prism / zte-iptv / zte-audit / fwupdate / lumen：先验证底座 + ZMesh 能否启动
