@@ -2,8 +2,9 @@ name: Build ZWRT - ZTE G7615 V1 (Syzygy)
 
 # 目标：ZTE ZXHN G7615（V1，ZX279132 + Syzygy U-Boot 2025.01-m6.16 双 UBI）
 # 底座：锁定 44bd614（已验证提交），不引入上游最新未验证的修正；只追加 ZMesh。
-# 命名：固件版本显示 ZWRT R<yy.mm.dd>，文件 ZWRT-R<yy.mm.dd>_G7615-squashfs-sysupgrade.bin
-# 触发方式：① 手动 workflow_dispatch；② 推送改动到 configs-g7615/、本文件或 trigger-g7615.txt。
+# 命名：界面版本显示 ZWRT R<yy.mm.dd>（源码 VERSION_DIST 默认即 ZWRT，VERSION_NUMBER 由本 workflow 注入），
+#       文件 ZWRT-R<yy.mm.dd>_G7615-squashfs-sysupgrade.bin + -initramfs.itb
+# 触发：① 手动 workflow_dispatch；② 推送改动到 configs-g7615/、本文件或 trigger-g7615.txt。
 on:
   workflow_dispatch:
     inputs:
@@ -72,7 +73,6 @@ jobs:
           git -C zwrt log -1 --oneline
           echo "ZWRT_SHA=$(git -C zwrt rev-parse --short HEAD)" >> "$GITHUB_ENV"
           echo "BUILD_DATE=$(date -u +%Y%m%d)" >> "$GITHUB_ENV"
-          # 固件版本号：按编译日期（北京时间）生成 R<yy>.<mm>.<dd>
           echo "ZWRT_VER=R$(date +%y.%m.%d)" >> "$GITHUB_ENV"
           df -h .
 
@@ -92,17 +92,15 @@ jobs:
           ./scripts/feeds update -a
           ./scripts/feeds install -a
 
-      - name: 生成并校验 .config
+      - name: 注入版本号 + 生成并校验 .config
         run: |
           cd zwrt
+          # 这套源码 VERSION_DIST 兜底值已经是 ZWRT；只需把 VERSION_NUMBER 的兜底值换成 R<yy.mm.dd>
+          sed -i "s|,25.12-SNAPSHOT)|,${ZWRT_VER})|" include/version.mk
+          grep -nE '^VERSION_(NUMBER|DIST):' include/version.mk
+          grep -q ",${ZWRT_VER})" include/version.mk || { echo "::error::VERSION_NUMBER 注入失败"; exit 1; }
           cp "$GITHUB_WORKSPACE/configs-g7615/zwrt-g7615.defconfig" .config
-          sed -i "s|^CONFIG_VERSION_NUMBER=.*|CONFIG_VERSION_NUMBER=\"${ZWRT_VER}\"|" .config
           make defconfig
-          grep -E '^CONFIG_VERSION_(DIST|NUMBER)=' .config
-          grep -q '^CONFIG_VERSION_DIST="ZWRT"' .config || {
-            echo "::error::VERSION_DIST 未生效（应为 ZWRT）"; exit 1; }
-          grep -q "^CONFIG_VERSION_NUMBER=\"${ZWRT_VER}\"" .config || {
-            echo "::error::VERSION_NUMBER 未生效（应为 ${ZWRT_VER}）"; exit 1; }
           grep -E '^CONFIG_TARGET_(zte|zte_zx279133)(_DEVICE_zte_g7615)?=' .config
           grep -q '^CONFIG_TARGET_zte_zx279133_DEVICE_zte_g7615=y' .config || {
             echo "::error::设备 profile zte_g7615 未生效"; exit 1; }
@@ -177,7 +175,7 @@ jobs:
             echo "## 刷机前置条件（重要）"
             echo ""
             echo "- 本包是 **Syzygy 双 UBI** 镜像（12 MiB FIT kernel + 104 MiB rootfs UBI + 125 MiB rootfs_data UBI）。"
-            echo "- 机器必须已刷入 **Syzygy U-Boot 2025.01-m6.16**；原厂 OEM U-Boot 2016.01 + CI_UBIPART=kernel2 的分区布局与本镜像不兼容。"
+            echo "- 机器必须已刷入 **Syzygy U-Boot 2025.01-m6.16**；原厂 OEM U-Boot + CI_UBIPART=kernel2 的分区布局与本镜像不兼容。"
             echo "- 先用 U-Boot 加载本包附带的 initramfs `.itb` 进 RAM 系统，确认网卡/PON 正常，再刷 sysupgrade.bin。"
             echo '- 刷前备份 `env` / `kernel` / `rootfs` / `rootfs_data`，全程不断电。'
             echo '- 校验：`sha256sum -c SHA256SUMS.txt`'
