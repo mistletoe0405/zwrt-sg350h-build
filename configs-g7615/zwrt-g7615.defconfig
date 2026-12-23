@@ -1,15 +1,12 @@
 # ZWRT / ZTE G7615 V1（ZX279132，Syzygy 双 UBI）种子配置
 # 底座 = 已验证的 44bd614 设备默认包；只追加 ZMesh。
-# 版本号由 workflow 按编译日期注入（VERSION_DIST=ZWRT，VERSION_NUMBER=R<yy.mm.dd>）。
+# 注意：固件版本号由 workflow 直接改 include/version.mk 写入（这套源码 VERSION_DIST 默认已是 ZWRT），
+# .config 里的 CONFIG_VERSION_* 会被 make defconfig 丢弃，不要写在这里。
 # 用法：cp configs-g7615/zwrt-g7615.defconfig zwrt/.config && cd zwrt && make defconfig
 
 CONFIG_TARGET_zte=y
 CONFIG_TARGET_zte_zx279133=y
 CONFIG_TARGET_zte_zx279133_DEVICE_zte_g7615=y
-
-# ---- 版本标识：LuCI 显示为 "ZWRT R<yy.mm.dd>" ----
-CONFIG_VERSION_DIST="ZWRT"
-CONFIG_VERSION_NUMBER="R26.12.23"
 
 # ---- ZMesh ----
 CONFIG_PACKAGE_zmeshd-ir=y
