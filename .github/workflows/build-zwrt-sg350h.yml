@@ -2,8 +2,8 @@ name: Build ZWRT - STAR SG350H (stock)
 
 # 目标：STAR SG350H（ZTE ZX279133，zxboot-ubi 单 FIT 槽 + 共享 UBI）
 # 底座：锁定 44bd614（已验证提交），不引入上游最新未验证的修正。
-# 本次内容：ZMesh + Tailscale + LuCI 简体中文。
-# 命名：固件版本显示 QWRT R<yy.mm.dd>（VERSION_DIST=QWRT），文件 QWRT-R<yy.mm.dd>_SG350H-squashfs-sysupgrade.bin
+# 内容：ZMesh + Tailscale（带简体中文 LuCI 面板）。
+# 命名：固件版本显示 ZWRT R<yy.mm.dd>，文件 ZWRT-R<yy.mm.dd>_SG350H-squashfs-sysupgrade.bin
 # 触发方式：① 手动 workflow_dispatch；② 推送改动到 configs/、本文件或 trigger.txt。
 on:
   workflow_dispatch:
@@ -29,12 +29,12 @@ on:
 
 env:
   TZ: Asia/Shanghai
-  # 手动触发用输入值，push 触发时自动回落到下面这组默认值
   ZWRT_REPO: ${{ inputs.zwrt_repo || 'fxfall/ZWRT' }}
   ZWRT_REF: ${{ inputs.zwrt_ref || '44bd6145ddebf6e445fcff20ab23efc170bd88e0' }}
   JOBS: ${{ inputs.jobs || '4' }}
+  # 带简体中文翻译的 Tailscale LuCI 面板（纯 LuCI 应用，不引入内核/驱动改动）
+  TAILSCALE_LUCI_REPO: https://github.com/Tokisaki-Galaxy/luci-app-tailscale-community
 
-# 自动发 Release 需要写 contents 权限
 permissions:
   contents: write
 
@@ -64,7 +64,6 @@ jobs:
 
       - name: 拉取 ZWRT 源码
         run: |
-          # 兼容分支名、tag 和裸 commit SHA：直接 fetch 目标对象后 checkout FETCH_HEAD
           echo "源码：$ZWRT_REPO @ $ZWRT_REF"
           git init -q zwrt
           git -C zwrt remote add origin "https://github.com/$ZWRT_REPO.git"
@@ -96,28 +95,37 @@ jobs:
           ./scripts/feeds update -a
           ./scripts/feeds install -a
 
+      - name: 放入 Tailscale LuCI 面板包（含 zh_Hans 翻译）
+        run: |
+          git clone --depth 1 "$TAILSCALE_LUCI_REPO" /tmp/lat
+          cp -r /tmp/lat/luci-app-tailscale-community zwrt/package/
+          ls -1 zwrt/package/luci-app-tailscale-community/po
+          grep -q zh_Hans <(ls -1 zwrt/package/luci-app-tailscale-community/po) || {
+            echo "::error::zh_Hans 翻译目录不存在"; exit 1; }
+
       - name: 生成并校验 .config
         run: |
           cd zwrt
           cp "$GITHUB_WORKSPACE/configs/zwrt-sg350h.defconfig" .config
-          # 版本号跟编译日期走：QWRT R<yy.mm.dd>
           sed -i "s|^CONFIG_VERSION_NUMBER=.*|CONFIG_VERSION_NUMBER=\"${ZWRT_VER}\"|" .config
           make defconfig
           grep -E '^CONFIG_VERSION_(DIST|NUMBER)=' .config
-          grep -q '^CONFIG_VERSION_DIST="QWRT"' .config || {
-            echo "::error::VERSION_DIST 未生效（应为 QWRT）"; exit 1; }
+          grep -q '^CONFIG_VERSION_DIST="ZWRT"' .config || {
+            echo "::error::VERSION_DIST 未生效（应为 ZWRT）"; exit 1; }
           grep -q "^CONFIG_VERSION_NUMBER=\"${ZWRT_VER}\"" .config || {
             echo "::error::VERSION_NUMBER 未生效（应为 ${ZWRT_VER}）"; exit 1; }
           grep -E '^CONFIG_TARGET_(zte|zte_zx279133)(_DEVICE_star_sg350h)?=' .config
           grep -q '^CONFIG_TARGET_zte_zx279133_DEVICE_star_sg350h=y' .config || {
-            echo "::error::设备 profile star_sg350h 未生效，检查 defconfig 与源码 target 名称"; exit 1; }
-          grep -E '^CONFIG_(PACKAGE_(zmeshd|zmeshd-ir|zmesh-ctl|luci-app-zmesh|luci-i18n-zmesh-zh-cn|tailscale|luci-i18n-base-zh-cn)|ZMESH_(BUILD_FULL|ENABLE_DLOPEN))=' .config
+            echo "::error::设备 profile star_sg350h 未生效"; exit 1; }
+          grep -E '^CONFIG_(PACKAGE_(zmeshd|zmeshd-ir|zmesh-ctl|luci-app-zmesh|luci-i18n-zmesh-zh-cn|tailscale|luci-app-tailscale-community|luci-i18n-tailscale-community-zh-cn)|ZMESH_(BUILD_FULL|ENABLE_DLOPEN))=' .config
           for s in CONFIG_PACKAGE_zmeshd CONFIG_PACKAGE_zmeshd-ir CONFIG_PACKAGE_zmesh-ctl \
                    CONFIG_PACKAGE_luci-app-zmesh CONFIG_PACKAGE_luci-i18n-zmesh-zh-cn \
                    CONFIG_ZMESH_BUILD_FULL CONFIG_ZMESH_ENABLE_DLOPEN \
-                   CONFIG_PACKAGE_tailscale CONFIG_PACKAGE_luci-i18n-base-zh-cn; do
+                   CONFIG_PACKAGE_tailscale CONFIG_PACKAGE_luci-app-tailscale-community; do
             grep -q "^$s=y" .config || { echo "::error::符号 $s 未生效"; exit 1; }
           done
+          grep -q '^CONFIG_PACKAGE_luci-i18n-tailscale-community-zh-cn=y' .config || \
+            echo "::warning::Tailscale 的简体中文 i18n 包未自动选中，检查 luci.mk 生成名"
 
       - name: 预下载源码包
         continue-on-error: true
@@ -130,7 +138,7 @@ jobs:
           cd zwrt
           make -j"$JOBS" V=s
 
-      - name: 汇总并重命名固件（QWRT-R<yy.mm.dd>_SG350H-squashfs-sysupgrade.bin）
+      - name: 汇总并重命名固件（ZWRT-R<yy.mm.dd>_SG350H-squashfs-sysupgrade.bin）
         run: |
           cd zwrt
           mkdir -p out
@@ -138,7 +146,7 @@ jobs:
           find bin/targets -maxdepth 4 -type f -name '*sysupgrade.bin' -exec cp -v {} out/ \;
           for f in out/*sysupgrade.bin; do
             [ -e "$f" ] || continue
-            mv -f "$f" "out/QWRT-${ZWRT_VER}_SG350H-squashfs-sysupgrade.bin"
+            mv -f "$f" "out/ZWRT-${ZWRT_VER}_SG350H-squashfs-sysupgrade.bin"
           done
           ls -lh out
 
@@ -152,7 +160,7 @@ jobs:
       - name: 上传 Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: QWRT-SG350H-stock-${{ github.run_number }}
+          name: ZWRT-SG350H-stock-${{ github.run_number }}
           path: zwrt/out
           if-no-files-found: error
           retention-days: 30
@@ -162,9 +170,9 @@ jobs:
           cd zwrt
           {
             echo "ZWRT $ZWRT_REF @ $ZWRT_SHA"
-            echo "固件版本：QWRT $ZWRT_VER"
+            echo "固件版本：ZWRT $ZWRT_VER"
             echo ""
-            echo "> **预发布**：底座 44bd614 + ZMesh + Tailscale + 简体中文，尚未实机验证。"
+            echo "> **预发布**：底座 44bd614 + ZMesh + Tailscale（含中文面板），尚未实机验证。"
             echo ""
             echo "设备：STAR SG350H（ZTE ZX279133）"
             echo "构建：GitHub Actions run #${{ github.run_number }}，$(date -u +%Y-%m-%dT%H:%M:%SZ)"
@@ -175,10 +183,9 @@ jobs:
             echo ""
             echo "## 内容与使用提示"
             echo ""
-            echo "- ZMesh：Web 界面「网络 - ZMesh」，默认主控模式。"
-            echo "- Tailscale：无需 LuCI 插件，命令行登录即可："
-            echo '  `tailscale up --accept-routes --advertise-exit-node`'
-            echo "- LuCI 已带简体中文包，登录后到 System - System - Language and Style 选中文。"
+            echo "- ZMesh：Web 界面「网络 - ZMesh」。"
+            echo "- Tailscale：Web 界面「网络 - Tailscale」（luci-app-tailscale-community，含 zh_Hans 简体中文）；首次需在面板里启用守护进程并登录。"
+            echo "- 命令行也行：tailscale up --accept-routes --advertise-exit-node"
             echo "- 刷前备份 env / kernel / ubi，全程不断电。"
             echo '- 校验：`sha256sum -c SHA256SUMS.txt`'
           } > "$GITHUB_WORKSPACE/release-body.md"
@@ -188,7 +195,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: sg350h-${{ env.BUILD_DATE }}-${{ env.ZWRT_SHA }}-r${{ github.run_number }}
-          name: QWRT ${{ env.ZWRT_VER }} SG350H ${{ env.BUILD_DATE }} (ZWRT ${{ env.ZWRT_SHA }})
+          name: ZWRT ${{ env.ZWRT_VER }} SG350H ${{ env.BUILD_DATE }} (ZWRT ${{ env.ZWRT_SHA }})
           body_path: ${{ github.workspace }}/release-body.md
           files: |
             zwrt/out/*sysupgrade.bin
