@@ -1,12 +1,15 @@
 # ZWRT / STAR SG350H 种子配置
 # 底座 = 已验证的 44bd614 设备默认包；只追加 ZMesh + Tailscale + 简体中文。
+# 版本号由 workflow 按编译日期注入（VERSION_DIST=QWRT，VERSION_NUMBER=R<yy.mm.dd>）。
 # 用法：cp configs/zwrt-sg350h.defconfig zwrt/.config && cd zwrt && make defconfig
-# 设备以外的包（NPU 加速、PON 工具、LuCI、防火墙等）由
-# target/linux/zte/zx279133/target.mk 与 image/pon-onus.mk 默认包自动展开。
 
 CONFIG_TARGET_zte=y
 CONFIG_TARGET_zte_zx279133=y
 CONFIG_TARGET_zte_zx279133_DEVICE_star_sg350h=y
+
+# ---- 版本标识：LuCI 显示为 "QWRT R<yy.mm.dd>" ----
+CONFIG_VERSION_DIST="QWRT"
+CONFIG_VERSION_NUMBER="R26.12.23"
 
 # ---- ZMesh（源码内置 package/fxfall/zmesh）----
 CONFIG_PACKAGE_zmeshd-ir=y
