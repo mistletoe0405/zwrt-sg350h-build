@@ -1,6 +1,8 @@
 name: Build ZWRT - STAR SG350H (stock)
 
-# 纯净版：只用 ZWRT 自带的 target 默认包与 feeds，不追加任何第三方插件源。
+# 目标：STAR SG350H（ZTE ZX279133，zxboot-ubi 单 FIT 槽 + 共享 UBI）
+# 底座：锁定 44bd614（已验证提交），不引入上游最新未验证的修正。
+# 本次内容：ZMesh + Tailscale + LuCI 简体中文。
 # 触发方式：① 手动 workflow_dispatch；② 推送改动到 configs/、本文件或 trigger.txt。
 on:
   workflow_dispatch:
@@ -73,6 +75,8 @@ jobs:
           git -C zwrt log -1 --oneline
           echo "ZWRT_SHA=$(git -C zwrt rev-parse --short HEAD)" >> "$GITHUB_ENV"
           echo "BUILD_DATE=$(date -u +%Y%m%d)" >> "$GITHUB_ENV"
+          # 固件命名用的版本号：按编译日期（北京时间）生成 R<yy>.<mm>.<dd>
+          echo "ZWRT_VER=R$(date +%y.%m.%d)" >> "$GITHUB_ENV"
           df -h .
 
       - name: 缓存 dl 目录（源码包，避免每次重下）
@@ -99,6 +103,14 @@ jobs:
           grep -E '^CONFIG_TARGET_(zte|zte_zx279133)(_DEVICE_star_sg350h)?=' .config
           grep -q '^CONFIG_TARGET_zte_zx279133_DEVICE_star_sg350h=y' .config || {
             echo "::error::设备 profile star_sg350h 未生效，检查 defconfig 与源码 target 名称"; exit 1; }
+          grep -E '^CONFIG_(PACKAGE_(zmeshd|zmeshd-ir|zmesh-ctl|luci-app-zmesh|luci-i18n-zmesh-zh-cn|tailscale|luci-i18n-base-zh-cn)|ZMESH_(BUILD_FULL|ENABLE_DLOPEN))=' .config
+          for s in CONFIG_PACKAGE_zmeshd CONFIG_PACKAGE_zmeshd-ir CONFIG_PACKAGE_zmesh-ctl \
+                   CONFIG_PACKAGE_luci-app-zmesh CONFIG_PACKAGE_luci-i18n-zmesh-zh-cn \
+                   CONFIG_ZMESH_BUILD_FULL CONFIG_ZMESH_ENABLE_DLOPEN \
+                   CONFIG_PACKAGE_tailscale CONFIG_PACKAGE_luci-i18n-base-zh-cn; do
+            grep -q "^$s=y" .config || { echo "::error::符号 $s 未生效"; exit 1; }
+          done
+          grep -q '^CONFIG_PACKAGE_kmod-tun=y' .config || echo "::warning::kmod-tun 未显式开启，将由 tailscale 依赖自动拉入"
 
       - name: 预下载源码包
         continue-on-error: true
@@ -111,14 +123,16 @@ jobs:
           cd zwrt
           make -j"$JOBS" V=s
 
-      - name: 汇总固件（只取 sysupgrade.bin）
+      - name: 汇总并重命名固件（ZWRT-R<yy.mm.dd>_SG350H-squashfs-sysupgrade.bin）
         run: |
           cd zwrt
           mkdir -p out
           cp -v .config out/config-sg350h.txt || true
-          # 只要正式刷机包；如果也想保留 initramfs 救砖镜像，把下面一行换成：
-          # find bin/targets -maxdepth 4 -type f \( -name '*sysupgrade.bin' -o -name '*.itb' \) -exec cp -v {} out/ \;
           find bin/targets -maxdepth 4 -type f -name '*sysupgrade.bin' -exec cp -v {} out/ \;
+          for f in out/*sysupgrade.bin; do
+            [ -e "$f" ] || continue
+            mv -f "$f" "out/ZWRT-${ZWRT_VER}_SG350H-squashfs-sysupgrade.bin"
+          done
           ls -lh out
 
       - name: 生成 sha256 校验文件
@@ -140,7 +154,10 @@ jobs:
         run: |
           cd zwrt
           {
-            echo "ZWRT \`$ZWRT_REF\` @ \`$ZWRT_SHA\`"
+            echo "ZWRT $ZWRT_REF @ $ZWRT_SHA"
+            echo "固件版本：$ZWRT_VER"
+            echo ""
+            echo "> **预发布**：底座 44bd614 + ZMesh + Tailscale + 简体中文，尚未实机验证。"
             echo ""
             echo "设备：STAR SG350H（ZTE ZX279133）"
             echo "构建：GitHub Actions run #${{ github.run_number }}，$(date -u +%Y-%m-%dT%H:%M:%SZ)"
@@ -149,10 +166,15 @@ jobs:
             echo ""
             git log --pretty='- `%h` %s（%an, %ad）' --date=short -n 15
             echo ""
-            echo "## 刷机提醒"
+            echo "## 内容与使用提示"
             echo ""
-            echo "- 本包只有 \`sysupgrade.bin\`（正式固件）；刷前备份 \`env\` / \`kernel\` / \`ubi\`，全程不断电。"
-            echo "- 校验：\`sha256sum -c SHA256SUMS.txt\`"
+            echo "- ZMesh：Web 界面「网络 - ZMesh」，默认主控模式。"
+            echo "- Tailscale：无需 LuCI 插件，命令行登录即可："
+            echo '  `tailscale up --accept-routes --advertise-exit-node`'
+            echo "  需要先装好 tailscale 服务（首次启动后 tailscaled 自动拉起）。"
+            echo "- LuCI 已带简体中文包，登录后到 System - System - Language and Style 选中文。"
+            echo "- 刷前备份 env / kernel / ubi，全程不断电。"
+            echo '- 校验：`sha256sum -c SHA256SUMS.txt`'
           } > "$GITHUB_WORKSPACE/release-body.md"
           head -40 "$GITHUB_WORKSPACE/release-body.md"
 
@@ -160,7 +182,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: sg350h-${{ env.BUILD_DATE }}-${{ env.ZWRT_SHA }}-r${{ github.run_number }}
-          name: ZWRT SG350H 纯净版 ${{ env.BUILD_DATE }} (ZWRT ${{ env.ZWRT_SHA }})
+          name: ZWRT ${{ env.ZWRT_VER }} SG350H ${{ env.BUILD_DATE }} (ZWRT ${{ env.ZWRT_SHA }})
           body_path: ${{ github.workspace }}/release-body.md
           files: |
             zwrt/out/*sysupgrade.bin
@@ -168,4 +190,4 @@ jobs:
             zwrt/out/config-sg350h.txt
           fail_on_unmatched_files: false
           draft: false
-          prerelease: false
+          prerelease: true
