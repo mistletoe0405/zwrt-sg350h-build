@@ -99,9 +99,18 @@ jobs:
           cd "$GITHUB_WORKSPACE"
           git clone --depth 1 "$TAILSCALE_LUCI_REPO" /tmp/lat
           cp -r /tmp/lat/luci-app-tailscale-community zwrt/package/
-          ls -1 zwrt/package/luci-app-tailscale-community/po
-          test -d zwrt/package/luci-app-tailscale-community/po/zh_Hans || \
-            { echo "::error::zh_Hans 翻译目录不存在"; exit 1; }
+          cd zwrt/package/luci-app-tailscale-community/po
+          # 上游 po 叫 community.po，但视图是 view/tailscale.js（菜单 admin/vpn/tailscale），
+          # luci.mk 按 po 文件名出 lmo，名字对不上就加载不到 → 界面仍是英文。
+          # 补出 tailscale.po、tailscale-community.po 两套副本，两种域名都能命中。
+          for l in zh_Hans zh_Hant; do
+            if [ -f "$l/community.po" ]; then
+              cp "$l/community.po" "$l/tailscale.po"
+              cp "$l/community.po" "$l/tailscale-community.po"
+            fi
+          done
+          ls -1 zh_Hans
+          test -f zh_Hans/tailscale.po || { echo "::error::zh_Hans/tailscale.po 缺失"; exit 1; }
 
       - name: 注入版本号 + 生成并校验 .config
         run: |
@@ -115,15 +124,14 @@ jobs:
           grep -E '^CONFIG_TARGET_(zte|zte_zx279133)(_DEVICE_star_sg350h)?=' .config
           grep -q '^CONFIG_TARGET_zte_zx279133_DEVICE_star_sg350h=y' .config || {
             echo "::error::设备 profile star_sg350h 未生效"; exit 1; }
-          grep -E '^CONFIG_(PACKAGE_(zmeshd|zmeshd-ir|zmesh-ctl|luci-app-zmesh|luci-i18n-zmesh-zh-cn|tailscale|luci-app-tailscale-community)|ZMESH_(BUILD_FULL|ENABLE_DLOPEN))=' .config
+          grep -E '^CONFIG_(PACKAGE_(zmeshd|zmeshd-ir|zmesh-ctl|luci-app-zmesh|luci-i18n-zmesh-zh-cn|tailscale|luci-app-tailscale-community|luci-i18n-tailscale-community-zh-cn)|ZMESH_(BUILD_FULL|ENABLE_DLOPEN))=' .config
           for s in CONFIG_PACKAGE_zmeshd CONFIG_PACKAGE_zmeshd-ir CONFIG_PACKAGE_zmesh-ctl \
                    CONFIG_PACKAGE_luci-app-zmesh CONFIG_PACKAGE_luci-i18n-zmesh-zh-cn \
                    CONFIG_ZMESH_BUILD_FULL CONFIG_ZMESH_ENABLE_DLOPEN \
-                   CONFIG_PACKAGE_tailscale CONFIG_PACKAGE_luci-app-tailscale-community; do
+                   CONFIG_PACKAGE_tailscale CONFIG_PACKAGE_luci-app-tailscale-community \
+                   CONFIG_PACKAGE_luci-i18n-tailscale-community-zh-cn; do
             grep -q "^$s=y" .config || { echo "::error::符号 $s 未生效"; exit 1; }
           done
-          grep -q '^CONFIG_PACKAGE_luci-i18n-tailscale-community-zh-cn=y' .config || \
-            echo "::warning::Tailscale 的简体中文 i18n 包未自动选中（面板仍可手动切语言）"
 
       - name: 预下载源码包
         continue-on-error: true
@@ -135,6 +143,13 @@ jobs:
         run: |
           cd zwrt
           make -j"$JOBS" V=s
+
+      - name: 校验 Tailscale 翻译文件已进镜像
+        run: |
+          cd zwrt
+          echo "--- 已构建的 lmo（应在包目录里看到 tailscale.zh-cn.lmo）"
+          find build_dir -path '*luci-app-tailscale-community*' -name '*.lmo' 2>/dev/null | head -20 || true
+          ls -R build_dir/target-*/ipkg-install/usr/lib/lua/luci/i18n 2>/dev/null | head -30 || true
 
       - name: 汇总并重命名固件（ZWRT-R<yy.mm.dd>_SG350H-squashfs-sysupgrade.bin）
         run: |
@@ -175,6 +190,10 @@ jobs:
             echo "设备：STAR SG350H（ZTE ZX279133）"
             echo "构建：GitHub Actions run #${{ github.run_number }}，$(date -u +%Y-%m-%dT%H:%M:%SZ)"
             echo ""
+            echo "## 本版修正"
+            echo ""
+            echo "- Tailscale 面板中文：补出 tailscale.zh-cn.lmo（上游 po 叫 community.po，与视图域名不匹配）"
+            echo ""
             echo "## 本次编译对应的最近提交"
             echo ""
             git log --pretty='- `%h` %s（%an, %ad）' --date=short -n 15
@@ -182,7 +201,7 @@ jobs:
             echo "## 内容与使用提示"
             echo ""
             echo "- ZMesh：Web 界面「网络 - ZMesh」。"
-            echo "- Tailscale：Web 界面「网络 - Tailscale」（luci-app-tailscale-community，含简体中文）；首次需启用守护进程并登录。"
+            echo "- Tailscale：Web 界面「VPN - Tailscale」（luci-app-tailscale-community）；首次需启用守护进程并登录。"
             echo "- 命令行也行：tailscale up --accept-routes --advertise-exit-node"
             echo "- 刷前备份 env / kernel / ubi，全程不断电。"
             echo '- 校验：`sha256sum -c SHA256SUMS.txt`'
