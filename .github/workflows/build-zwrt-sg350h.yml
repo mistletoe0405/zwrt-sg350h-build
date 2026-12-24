@@ -1,10 +1,10 @@
 name: Build ZWRT - STAR SG350H (stock)
 
-# 目标：STAR SG350H（ZTE ZX279133，zxboot-ubi 单 FIT 槽 + 共享 UBI）
-# 底座：a73ee058（2026-12-23 14:34，含上游 12-23 合并的全部修复；不含 12-24 新提交 693c4db 的 NPU/CCI 超频）
-# 内容：ZMesh + Tailscale（带简体中文 LuCI 面板）
-# 命名：界面版本显示 ZWRT R<yy.mm.dd>，文件 ZWRT-R<yy.mm.dd>_SG350H-squashfs-sysupgrade.bin
-# 回退：ZWRT_REF 改回 44bd6145ddebf6e445fcff20ab23efc170bd88e0 即可
+# 目标：STAR SG350H（ZTE ZX279133，zxboot-ubi 单 FIT 槽 + 211 MiB 共享 UBI）
+# 底座：693c4db（HEAD，含上游 12-23 全部修复 + zx279133 NPU/CCI/NPPT 超频与 luci-app-zte-oc）
+# 内容：ZMesh + Tailscale（中文面板）+ Lucky + ZTE IPTV + 超频面板
+# 命名：界面 ZWRT R<yy.mm.dd>，文件 ZWRT-R<yy.mm.dd>_SG350H-squashfs-sysupgrade.bin
+# 回退：ZWRT_REF 改回 a73ee058（无超频）或 44bd6145（已验证基线）
 on:
   workflow_dispatch:
     inputs:
@@ -13,9 +13,9 @@ on:
         required: true
         default: fxfall/ZWRT
       zwrt_ref:
-        description: "分支 / tag / commit（默认 a73ee058；已验证回退基线 44bd6145）"
+        description: "分支 / tag / commit（默认 693c4db；稳定回退 a73ee058 / 44bd6145）"
         required: true
-        default: a73ee058fc781bc52e2872eb00ca7b637c405c75
+        default: 693c4db2e09a88642a373d216be51070b11551af
       jobs:
         description: "编译并发数（标准 runner 建议 4）"
         required: true
@@ -30,9 +30,10 @@ on:
 env:
   TZ: Asia/Shanghai
   ZWRT_REPO: ${{ inputs.zwrt_repo || 'fxfall/ZWRT' }}
-  ZWRT_REF: ${{ inputs.zwrt_ref || 'a73ee058fc781bc52e2872eb00ca7b637c405c75' }}
+  ZWRT_REF: ${{ inputs.zwrt_ref || '693c4db2e09a88642a373d216be51070b11551af' }}
   JOBS: ${{ inputs.jobs || '4' }}
   TAILSCALE_LUCI_REPO: https://github.com/Tokisaki-Galaxy/luci-app-tailscale-community
+  LUCKY_REPO: https://github.com/gdy666/luci-app-lucky
 
 permissions:
   contents: write
@@ -93,14 +94,14 @@ jobs:
           ./scripts/feeds update -a
           ./scripts/feeds install -a
 
-      - name: 放入 Tailscale LuCI 面板包（含 zh_Hans 翻译）
+      - name: 放入第三方插件（Tailscale 面板 + Lucky）
         run: |
           cd "$GITHUB_WORKSPACE"
           git clone --depth 1 "$TAILSCALE_LUCI_REPO" /tmp/lat
           cp -r /tmp/lat/luci-app-tailscale-community zwrt/package/
+          # 上游 po 叫 community.po，视图是 view/tailscale.js：luci.mk 按 po 文件名出 lmo，
+          # 名字对不上就加载不到翻译（面板一直是英文），所以补两份副本。
           cd zwrt/package/luci-app-tailscale-community/po
-          # 上游 po 叫 community.po，视图却是 view/tailscale.js，luci.mk 按 po 文件名出 lmo，
-          # 名字对不上就加载不到翻译 → 界面仍是英文。补出两份副本，两种域名都能命中。
           for l in zh_Hans zh_Hant; do
             if [ -f "$l/community.po" ]; then
               cp "$l/community.po" "$l/tailscale.po"
@@ -109,25 +110,40 @@ jobs:
           done
           ls -1 zh_Hans
           test -f zh_Hans/tailscale.po || { echo "::error::zh_Hans/tailscale.po 缺失"; exit 1; }
+          cd "$GITHUB_WORKSPACE"
+          git clone --depth 1 "$LUCKY_REPO" /tmp/lk
+          cp -r /tmp/lk/luci-app-lucky zwrt/package/
+          cp -r /tmp/lk/lucky zwrt/package/
+          ls -1 zwrt/package/luci-app-lucky/po
+          test -d zwrt/package/luci-app-lucky/po/zh_Hans || { echo "::error::lucky zh_Hans 缺失"; exit 1; }
 
       - name: 注入版本号 + 生成并校验 .config
         run: |
           cd zwrt
-          # 这套源码 VERSION_DIST 兜底值已经是 ZWRT；只把 VERSION_NUMBER 的兜底值换成 R<yy.mm.dd>
           sed -i "s|,25.12-SNAPSHOT)|,${ZWRT_VER})|" include/version.mk
-          grep -nE '^VERSION_(NUMBER|DIST):' include/version.mk
           grep -q ",${ZWRT_VER})" include/version.mk || { echo "::error::VERSION_NUMBER 注入失败"; exit 1; }
           cp "$GITHUB_WORKSPACE/configs/zwrt-sg350h.defconfig" .config
           make defconfig
           grep -E '^CONFIG_TARGET_(zte|zte_zx279133)(_DEVICE_star_sg350h)?=' .config
           grep -q '^CONFIG_TARGET_zte_zx279133_DEVICE_star_sg350h=y' .config || {
             echo "::error::设备 profile star_sg350h 未生效"; exit 1; }
-          grep -E '^CONFIG_(PACKAGE_(zmeshd|zmeshd-ir|zmesh-ctl|luci-app-zmesh|luci-i18n-zmesh-zh-cn|tailscale|luci-app-tailscale-community|luci-i18n-tailscale-community-zh-cn)|ZMESH_(BUILD_FULL|ENABLE_DLOPEN))=' .config
           for s in CONFIG_PACKAGE_zmeshd CONFIG_PACKAGE_zmeshd-ir CONFIG_PACKAGE_zmesh-ctl \
                    CONFIG_PACKAGE_luci-app-zmesh CONFIG_PACKAGE_luci-i18n-zmesh-zh-cn \
                    CONFIG_ZMESH_BUILD_FULL CONFIG_ZMESH_ENABLE_DLOPEN \
                    CONFIG_PACKAGE_tailscale CONFIG_PACKAGE_luci-app-tailscale-community \
-                   CONFIG_PACKAGE_luci-i18n-tailscale-community-zh-cn; do
+                   CONFIG_PACKAGE_luci-i18n-tailscale-community-zh-cn \
+                   CONFIG_PACKAGE_lucky CONFIG_PACKAGE_luci-app-lucky \
+                   CONFIG_PACKAGE_luci-app-zte-iptv \
+                   CONFIG_PACKAGE_luci-app-zte-oc; do
+            if grep -q "^$s=y" .config; then echo "OK   $s"; else echo "MISS $s"; fi
+          done
+          for s in CONFIG_PACKAGE_zmeshd CONFIG_PACKAGE_zmeshd-ir CONFIG_PACKAGE_zmesh-ctl \
+                   CONFIG_PACKAGE_luci-app-zmesh CONFIG_PACKAGE_luci-i18n-zmesh-zh-cn \
+                   CONFIG_ZMESH_BUILD_FULL CONFIG_ZMESH_ENABLE_DLOPEN \
+                   CONFIG_PACKAGE_tailscale CONFIG_PACKAGE_luci-app-tailscale-community \
+                   CONFIG_PACKAGE_lucky CONFIG_PACKAGE_luci-app-lucky \
+                   CONFIG_PACKAGE_luci-app-zte-iptv \
+                   CONFIG_PACKAGE_luci-app-zte-oc; do
             grep -q "^$s=y" .config || { echo "::error::符号 $s 未生效"; exit 1; }
           done
 
@@ -142,12 +158,7 @@ jobs:
           cd zwrt
           make -j"$JOBS" V=s
 
-      - name: 校验 Tailscale 翻译文件已生成
-        run: |
-          cd zwrt
-          find build_dir -path '*luci-app-tailscale-community*' -name '*.lmo' 2>/dev/null | head -20 || true
-
-      - name: 汇总并重命名固件（ZWRT-R<yy.mm.dd>_SG350H-squashfs-sysupgrade.bin）
+      - name: 汇总并重命名固件
         run: |
           cd zwrt
           mkdir -p out
@@ -174,40 +185,40 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-      - name: 生成 Release 说明（含最近提交）
+      - name: 生成 Release 说明
         run: |
           cd zwrt
           {
             echo "ZWRT $ZWRT_REF @ $ZWRT_SHA"
             echo "固件版本：ZWRT $ZWRT_VER"
             echo ""
-            echo "> **预发布**：底座 a73ee058（含 12-23 上游修复）+ ZMesh + Tailscale（含中文面板），未实机验证。"
+            echo "> **预发布**：底座 693c4db（含 NPU/CCI/NPPT 超频提交），未实机验证。"
             echo ""
             echo "设备：STAR SG350H（ZTE ZX279133）"
             echo "构建：GitHub Actions run #${{ github.run_number }}，$(date -u +%Y-%m-%dT%H:%M:%SZ)"
             echo ""
-            echo "## 相对上一版的差异（底座 44bd614 → a73ee058）"
+            echo "## 本版包含"
             echo ""
-            echo "- zmesh：修 TP-Link TPDS 在 CAP-RE 链路上的周期性 Wi-Fi 断连；修 802.11r、未改动 profile、5GHz 相关问题"
-            echo "- zte, zmesh：reload_config 时能重新拉起被关掉的服务"
-            echo "- zx279133：丢弃 PON 桥口回环的本机 broadcast"
-            echo "- mt76：修 reset 后 TX 卡死、注销时的竞争条件"
-            echo "- Tailscale 面板中文：补 tailscale.zh-cn.lmo（上游 po 名为 community.po，与视图域名不匹配）"
+            echo "- **ZMesh**：Web「网络 - ZMesh」（主控：zmeshd / zmeshd-ir / zmesh-ctl，FULL + DLOPEN）"
+            echo "- **Tailscale**：Web「VPN - Tailscale」（luci-app-tailscale-community，已补 zh_Hans → 中文面板）"
+            echo "- **Lucky**：Web「服務 - Lucky」（gdy666 第三方包，arm64 预编译二进制）"
+            echo "- **ZTE IPTV**：luci-app-zte-iptv + zte-iptv-omcproxy + zte-iptv-msd"
+            echo "- **NPU/CCI/NPPT 超频**：Web「系统 - ZTE OC」（luci-app-zte-oc，20s 确认否则自动回滚）"
             echo ""
             echo "## 本次编译对应的最近提交"
             echo ""
-            git log --pretty='- `%h` %s（%an, %ad）' --date=short -n 15
+            git log --pretty='- `%h` %s（%an, %ad）' --date=short -n 10
             echo ""
-            echo "## 使用提示"
+            echo "## 刷机与使用提醒"
             echo ""
-            echo "- ZMesh：Web 界面「网络 - ZMesh」。"
-            echo "- Tailscale：Web 界面「VPN - Tailscale」；首次需启用守护进程并登录。"
-            echo "- 刷前备份 env / kernel / ubi，全程不断电。"
+            echo "- 超频首调会先改写频点并在 20 秒内要求确认，无确认自动回滚；建议先小步、盯着温度。"
+            echo "- 本版包体较大（Tailscale + Lucky），刷前确认 rootfs 余量，全程不断电。"
+            echo "- 刷前备份 env / kernel / ubi。"
             echo '- 校验：`sha256sum -c SHA256SUMS.txt`'
           } > "$GITHUB_WORKSPACE/release-body.md"
           head -40 "$GITHUB_WORKSPACE/release-body.md"
 
-      - name: 发布 Release（自动附固件与 sha256）
+      - name: 发布 Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: sg350h-${{ env.BUILD_DATE }}-${{ env.ZWRT_SHA }}-r${{ github.run_number }}

@@ -1,14 +1,13 @@
 # ZWRT / STAR SG350H 种子配置
-# 底座 = 已验证的 44bd614 设备默认包；只追加 ZMesh + Tailscale（含中文面板）。
-# 注意：固件版本号由 workflow 直接改 include/version.mk 写入（这套源码 VERSION_DIST 默认已是 ZWRT），
-# .config 里的 CONFIG_VERSION_* 会被 make defconfig 丢弃，不要写在这里。
-# 用法：cp configs/zwrt-sg350h.defconfig zwrt/.config && cd zwrt && make defconfig
+# 底座 = 693c4db（含 zx279133 NPU/CCI/NPPT 超频 + luci-app-zte-oc）。
+# 功能：ZMesh + Tailscale（中面板）+ Lucky + ZTE IPTV + NPU/CCI 超频。
+# 版本号由 workflow 改 include/version.mk 写入，CONFIG_VERSION_* 会被 make defconfig 丢弃。
 
 CONFIG_TARGET_zte=y
 CONFIG_TARGET_zte_zx279133=y
 CONFIG_TARGET_zte_zx279133_DEVICE_star_sg350h=y
 
-# ---- ZMesh（源码内置 package/fxfall/zmesh）----
+# ---- ZMesh ----
 CONFIG_PACKAGE_zmeshd-ir=y
 CONFIG_PACKAGE_zmeshd=y
 CONFIG_PACKAGE_zmesh-ctl=y
@@ -17,13 +16,28 @@ CONFIG_PACKAGE_luci-i18n-zmesh-zh-cn=y
 CONFIG_ZMESH_BUILD_FULL=y
 CONFIG_ZMESH_ENABLE_DLOPEN=y
 
-# ---- Tailscale：守护进程 + 带简中翻译的 LuCI 面板 ----
+# ---- Tailscale（守护进程 + 带简中翻译的面板）----
 CONFIG_PACKAGE_tailscale=y
 CONFIG_PACKAGE_luci-app-tailscale-community=y
 CONFIG_PACKAGE_luci-i18n-tailscale-community-zh-cn=y
 
+# ---- Lucky（源码仓外的第三方包，由 workflow 注入 package/）----
+CONFIG_PACKAGE_lucky=y
+CONFIG_PACKAGE_luci-app-lucky=y
+
+# ---- ZTE IPTV ----
+CONFIG_PACKAGE_luci-app-zte-iptv=y
+CONFIG_PACKAGE_zte-iptv-omcproxy=y
+CONFIG_PACKAGE_zte-iptv-msd=y
+
+# ---- zx279133 NPU/CCI/NPPT 超频界面 ----
+CONFIG_PACKAGE_luci-app-zte-oc=y
+CONFIG_PACKAGE_ucode-mod-fs=y
+CONFIG_PACKAGE_ucode-mod-uci=y
+
+# ---- Lua 兼容层（Lucky 面板依赖）----
+CONFIG_PACKAGE_luci-compat=y
+
 # ---- 明确不选的 ----
-# zmesh-agent      受控端代理，与 zmeshd 主控角色二选一
-# luci-app-prism / zte-iptv / zte-audit / fwupdate / lumen  本次不加，保持最小变量
-# zte-wlan-caldata SG350H 无 Wi-Fi 射频
-# luci-i18n-base-zh-cn / luci-i18n-firewall-zh-cn  不要，中文只服务 Tailscale 面板
+# zmesh-agent / zmesh-prplmesh  与 zmeshd 角色重复
+# luci-app-prism / zte-audit / fwupdate / lumen  本次不加
