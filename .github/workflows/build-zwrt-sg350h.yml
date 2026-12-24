@@ -3,6 +3,7 @@ name: Build ZWRT - STAR SG350H (stock)
 # 目标：STAR SG350H（ZTE ZX279133，zxboot-ubi 单 FIT 槽 + 211 MiB 共享 UBI）
 # 底座：693c4db（HEAD，含上游 12-23 全部修复 + zx279133 NPU/CCI/NPPT 超频与 luci-app-zte-oc）
 # 内容：ZMesh + Tailscale（中文面板）+ Lucky + ZTE IPTV + 超频面板
+# 网络：默认 LAN 10.10.10.1/24（仅改机内默认地址，其余全部默认）
 # 命名：界面 ZWRT R<yy.mm.dd>，文件 ZWRT-R<yy.mm.dd>_SG350H-squashfs-sysupgrade.bin
 # 回退：ZWRT_REF 改回 a73ee058（无超频）或 44bd6145（已验证基线）
 on:
@@ -93,6 +94,32 @@ jobs:
           cat feeds.conf
           ./scripts/feeds update -a
           ./scripts/feeds install -a
+
+      - name: 设置默认 LAN 地址 10.10.10.1
+        run: |
+          cd zwrt
+          f=package/base-files/files/bin/config_generate
+          echo "--- 改前 ---"
+          grep -n '192\.168\.1\.1' "$f" || true
+          sed -i 's|192\.168\.1\.1|10.10.10.1|g' "$f"
+          echo "--- 改后 ---"
+          grep -n '10\.10\.10\.1' "$f" || true
+          grep -q '10\.10\.10\.1' "$f" || { echo "::error::config_generate 里没找到 192.168.1.1，LAN IP 未注入"; exit 1; }
+          if grep -q '192\.168\.1\.1' "$f"; then
+            echo "::warning::$f 里仍有 192.168.1.1 残留"
+          fi
+          # 兑底：首次启动后再写一次，避免其他组件回写旧值
+          mkdir -p files/etc/uci-defaults
+          cat > files/etc/uci-defaults/99-lan-ip <<'UCI'
+          #!/bin/sh
+          uci -q get network.lan >/dev/null || exit 0
+          [ "$(uci -q get network.lan.ipaddr)" = "10.10.10.1" ] && exit 0
+          uci -q set network.lan.ipaddr='10.10.10.1'
+          uci -q commit network
+          exit 0
+          UCI
+          chmod 755 files/etc/uci-defaults/99-lan-ip
+          cat files/etc/uci-defaults/99-lan-ip
 
       - name: 放入第三方插件（Tailscale 面板 + Lucky）
         run: |
@@ -204,6 +231,11 @@ jobs:
             echo "- **Lucky**：Web「服務 - Lucky」（gdy666 第三方包，arm64 预编译二进制）"
             echo "- **ZTE IPTV**：luci-app-zte-iptv + zte-iptv-omcproxy + zte-iptv-msd"
             echo "- **NPU/CCI/NPPT 超频**：Web「系统 - ZTE OC」（luci-app-zte-oc，20s 确认否则自动回滚）"
+            echo ""
+            echo "## 网络地址（与上一版不同）"
+            echo ""
+            echo "- 默认 LAN：**10.10.10.1/24**（由 config_generate 改为 10.10.10.1），刷后需把电脑改到 10.10.10.2 等同网段。"
+            echo "- 其余一律保持设备默认（DHCP 从 10.10.10.100 起、防火墙/无线默认）。"
             echo ""
             echo "## 本次编译对应的最近提交"
             echo ""
