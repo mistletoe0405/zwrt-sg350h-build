@@ -1,6 +1,6 @@
 # ZWRT / STAR SG350H 种子配置
 # 底座 = 693c4db（含 zx279133 NPU/CCI/NPPT 超频 + luci-app-zte-oc）。
-# 功能：ZMesh + Tailscale（中面板）+ Lucky + ZTE IPTV + NPU/CCI 超频。
+# 功能：ZMesh + Tailscale（中面板）+ Lucky + ZTE IPTV + NPU/CCI 超频 + 集客 AC（文件注入）。
 # 版本号由 workflow 改 include/version.mk 写入，CONFIG_VERSION_* 会被 make defconfig 丢弃。
 
 CONFIG_TARGET_zte=y
@@ -35,9 +35,11 @@ CONFIG_PACKAGE_luci-app-zte-oc=y
 CONFIG_PACKAGE_ucode-mod-fs=y
 CONFIG_PACKAGE_ucode-mod-uci=y
 
-# ---- Lua 兼容层（Lucky 面板依赖）----
+# ---- Lua / LuCI 兼容层（Lucky 与 gecoosac 面板都依赖 lua 控制器）----
 CONFIG_PACKAGE_luci-compat=y
+CONFIG_PACKAGE_luci-lua-runtime=y
 
 # ---- 明确不选的 ----
 # zmesh-agent / zmesh-prplmesh  与 zmeshd 角色重复
 # luci-app-prism / zte-audit / fwupdate / lumen  本次不加
+# gecoosac / luci-app-gecoosac  预编译 ipk，由 workflow 解包后直接叠进 rootfs
