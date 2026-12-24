@@ -1,12 +1,11 @@
 name: Build ZWRT - STAR SG350H (stock)
 
 # 目标：STAR SG350H（ZTE ZX279133，zxboot-ubi 单 FIT 槽 + 共享 UBI）
-# 底座：锁定 44bd614（已验证提交），不引入上游最新未验证的修正。
-# 内容：ZMesh + Tailscale（带简体中文 LuCI 面板）。
-# 命名：界面版本显示 ZWRT R<yy.mm.dd>（源码 VERSION_DIST 默认即 ZWRT，VERSION_NUMBER 由本 workflow 注入），
-#       文件 ZWRT-R<yy.mm.dd>_SG350H-squashfs-sysupgrade.bin
-# 触发：① 手动 workflow_dispatch；② 推送改动到 configs/、本文件或 trigger.txt。
-on:
+# 底座：a73ee058（2026-12-23 14:34，含上游 12-23 合并的全部修复；不含 12-24 新提交 693c4db 的 NPU/CCI 超频）
+# 内容：ZMesh + Tailscale（带简体中文 LuCI 面板）
+# 命名：界面版本显示 ZWRT R<yy.mm.dd>，文件 ZWRT-R<yy.mm.dd>_SG350H-squashfs-sysupgrade.bin
+# 回退：想回到已验证基线把 ZWRT_REF 改回 44bd6145ddebf6e445fcff20ab23efc170bd88e0
+off:
   workflow_dispatch:
     inputs:
       zwrt_repo:
@@ -14,9 +13,9 @@ on:
         required: true
         default: fxfall/ZWRT
       zwrt_ref:
-        description: "要编译的分支 / tag / commit（默认锁定 44bd614；想跟最新就填 next）"
+        description: "分支 / tag / commit（默认 a73ee058；已验证回退基线 44bd6145）"
         required: true
-        default: 44bd6145ddebf6e445fcff20ab23efc170bd88e0
+        default: a73ee058fc781bc52e2872eb00ca7b637c405c75
       jobs:
         description: "编译并发数（标准 runner 建议 4）"
         required: true
@@ -31,7 +30,7 @@ on:
 env:
   TZ: Asia/Shanghai
   ZWRT_REPO: ${{ inputs.zwrt_repo || 'fxfall/ZWRT' }}
-  ZWRT_REF: ${{ inputs.zwrt_ref || '44bd6145ddebf6e445fcff20ab23efc170bd88e0' }}
+  ZWRT_REF: ${{ inputs.zwrt_ref || 'a73ee058fc781bc52e2872eb00ca7b637c405c75' }}
   JOBS: ${{ inputs.jobs || '4' }}
   TAILSCALE_LUCI_REPO: https://github.com/Tokisaki-Galaxy/luci-app-tailscale-community
 
@@ -100,9 +99,8 @@ jobs:
           git clone --depth 1 "$TAILSCALE_LUCI_REPO" /tmp/lat
           cp -r /tmp/lat/luci-app-tailscale-community zwrt/package/
           cd zwrt/package/luci-app-tailscale-community/po
-          # 上游 po 叫 community.po，但视图是 view/tailscale.js（菜单 admin/vpn/tailscale），
-          # luci.mk 按 po 文件名出 lmo，名字对不上就加载不到 → 界面仍是英文。
-          # 补出 tailscale.po、tailscale-community.po 两套副本，两种域名都能命中。
+          # 上游 po 叫 community.po，视图却是 view/tailscale.js，luci.mk 按 po 文件名出 lmo，
+          # 名字对不上就加载不到翻译 → 界面仍是英文。补出两份副本，两种域名都能命中。
           for l in zh_Hans zh_Hant; do
             if [ -f "$l/community.po" ]; then
               cp "$l/community.po" "$l/tailscale.po"
@@ -115,7 +113,7 @@ jobs:
       - name: 注入版本号 + 生成并校验 .config
         run: |
           cd zwrt
-          # 这套源码 VERSION_DIST 兜底值已经是 ZWRT；只需把 VERSION_NUMBER 的兜底值换成 R<yy.mm.dd>
+          # 这套源码 VERSION_DIST 兜底值已经是 ZWRT；只把 VERSION_NUMBER 的兜底值换成 R<yy.mm.dd>
           sed -i "s|,25.12-SNAPSHOT)|,${ZWRT_VER})|" include/version.mk
           grep -nE '^VERSION_(NUMBER|DIST):' include/version.mk
           grep -q ",${ZWRT_VER})" include/version.mk || { echo "::error::VERSION_NUMBER 注入失败"; exit 1; }
@@ -144,12 +142,10 @@ jobs:
           cd zwrt
           make -j"$JOBS" V=s
 
-      - name: 校验 Tailscale 翻译文件已进镜像
+      - name: 校验 Tailscale 翻译文件已生成
         run: |
           cd zwrt
-          echo "--- 已构建的 lmo（应在包目录里看到 tailscale.zh-cn.lmo）"
           find build_dir -path '*luci-app-tailscale-community*' -name '*.lmo' 2>/dev/null | head -20 || true
-          ls -R build_dir/target-*/ipkg-install/usr/lib/lua/luci/i18n 2>/dev/null | head -30 || true
 
       - name: 汇总并重命名固件（ZWRT-R<yy.mm.dd>_SG350H-squashfs-sysupgrade.bin）
         run: |
@@ -185,24 +181,27 @@ jobs:
             echo "ZWRT $ZWRT_REF @ $ZWRT_SHA"
             echo "固件版本：ZWRT $ZWRT_VER"
             echo ""
-            echo "> **预发布**：底座 44bd614 + ZMesh + Tailscale（含中文面板），尚未实机验证。"
+            echo "> **预发布**：底座 a73ee058（含 12-23 上游修复）+ ZMesh + Tailscale（含中文面板），未实机验证。"
             echo ""
             echo "设备：STAR SG350H（ZTE ZX279133）"
             echo "构建：GitHub Actions run #${{ github.run_number }}，$(date -u +%Y-%m-%dT%H:%M:%SZ)"
             echo ""
-            echo "## 本版修正"
+            echo "## 相对上一版的差异（底座 44bd614 → a73ee058）"
             echo ""
-            echo "- Tailscale 面板中文：补出 tailscale.zh-cn.lmo（上游 po 叫 community.po，与视图域名不匹配）"
+            echo "- zmesh：修 TP-Link TPDS 在 CAP-RE 链路上的周期性 Wi-Fi 断连；修 802.11r、未改动 profile、5GHz 相关问题"
+            echo "- zte, zmesh：reload_config 时能重新拉起被关掉的服务"
+            echo "- zx279133：丢弃 PON 桥口回环的本机 broadcast"
+            echo "- mt76：修 reset 后 TX 卡死、注销时的竞争条件"
+            echo "- Tailscale 面板中文：补 tailscale.zh-cn.lmo（上游 po 名为 community.po，与视图域名不匹配）"
             echo ""
             echo "## 本次编译对应的最近提交"
             echo ""
             git log --pretty='- `%h` %s（%an, %ad）' --date=short -n 15
             echo ""
-            echo "## 内容与使用提示"
+            echo "## 使用提示"
             echo ""
             echo "- ZMesh：Web 界面「网络 - ZMesh」。"
-            echo "- Tailscale：Web 界面「VPN - Tailscale」（luci-app-tailscale-community）；首次需启用守护进程并登录。"
-            echo "- 命令行也行：tailscale up --accept-routes --advertise-exit-node"
+            echo "- Tailscale：Web 界面「VPN - Tailscale」；首次需启用守护进程并登录。"
             echo "- 刷前备份 env / kernel / ubi，全程不断电。"
             echo '- 校验：`sha256sum -c SHA256SUMS.txt`'
           } > "$GITHUB_WORKSPACE/release-body.md"
