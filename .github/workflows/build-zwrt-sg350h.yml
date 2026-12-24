@@ -3,7 +3,7 @@ name: Build ZWRT - STAR SG350H (stock)
 # 目标：STAR SG350H（ZTE ZX279133，zxboot-ubi 单 FIT 槽 + 211 MiB 共享 UBI）
 # 底座：693c4db（HEAD，含上游 12-23 全部修复 + zx279133 NPU/CCI/NPPT 超频与 luci-app-zte-oc）
 # 内容：ZMesh + Tailscale（中文面板）+ Lucky + ZTE IPTV + 超频面板
-# 网络：默认 LAN 10.10.10.1/24（仅改机内默认地址，其余全部默认）
+# 网络：默认 LAN 10.10.10.1/24；首次启动自动补齐 wan / wan6 / tailscale 三个接口
 # 命名：界面 ZWRT R<yy.mm.dd>，文件 ZWRT-R<yy.mm.dd>_SG350H-squashfs-sysupgrade.bin
 # 回退：ZWRT_REF 改回 a73ee058（无超频）或 44bd6145（已验证基线）
 on:
@@ -108,7 +108,6 @@ jobs:
           if grep -q '192\.168\.1\.1' "$f"; then
             echo "::warning::$f 里仍有 192.168.1.1 残留"
           fi
-          # 兑底：首次启动后再写一次，避免其他组件回写旧值
           mkdir -p files/etc/uci-defaults
           cat > files/etc/uci-defaults/99-lan-ip <<'UCI'
           #!/bin/sh
@@ -119,7 +118,70 @@ jobs:
           exit 0
           UCI
           chmod 755 files/etc/uci-defaults/99-lan-ip
-          cat files/etc/uci-defaults/99-lan-ip
+
+      - name: 生成 wan / wan6 / tailscale 接口（首次启动）
+        run: |
+          cd zwrt
+          mkdir -p files/etc/uci-defaults
+          cat > files/etc/uci-defaults/98-net-ifaces <<'UCI'
+          #!/bin/sh
+          # 首次启动补齐 WAN 侧接口，不碰 LAN / 拨号以外的默认值
+          [ -f /etc/config/network ] || exit 0
+
+          # ---------- wan / wan6 ----------
+          if [ -z "$(uci -q get network.wan)" ]; then
+              cand=""
+              dflt=""
+              for c in $(ls /sys/class/net 2>/dev/null); do
+                  case "$c" in
+                      lo|br-lan|lan*|tailscale*|wlan*|phy*|sit*|ip6*|teql*|bond*) continue ;;
+                  esac
+                  case "$c" in
+                      veip*|pon*|wwan*) cand="$c"; break ;;
+                  esac
+                  [ -z "$dflt" ] && dflt="$c"
+              done
+              [ -z "$cand" ] && cand="$dflt"
+              echo "[98-net-ifaces] WAN 网卡探测结果：${cand:-未找到}"
+
+              uci -q set network.wan=interface
+              uci -q set network.wan.proto='dhcp'
+              [ -n "$cand" ] && uci -q set network.wan.device="$cand"
+
+              uci -q set network.wan6=interface
+              uci -q set network.wan6.proto='dhcpv6'
+              uci -q set network.wan6.reqaddress='try'
+              uci -q set network.wan6.reqprefix='auto'
+              [ -n "$cand" ] && uci -q set network.wan6.device="$cand"
+
+              uci -q commit network
+          fi
+
+          # ---------- tailscale ----------
+          if [ -z "$(uci -q get network.tailscale)" ]; then
+              uci -q set network.tailscale=interface
+              uci -q set network.tailscale.proto='none'
+              uci -q set network.tailscale.device='tailscale0'
+              uci -q set network.tailscale.auto='1'
+              uci -q commit network
+          fi
+
+          # ---------- 防火墙：三个接口归入 wan 区 ----------
+          if uci -q get firewall.wan >/dev/null; then
+              for n in wan wan6 tailscale; do
+                  uci -q del_list firewall.wan.network="$n"
+                  uci -q add_list firewall.wan.network="$n"
+              done
+              uci -q commit firewall
+          fi
+
+          exit 0
+          UCI
+          chmod 755 files/etc/uci-defaults/98-net-ifaces
+          echo "--- 98-net-ifaces ---"
+          cat files/etc/uci-defaults/98-net-ifaces
+          sh -n files/etc/uci-defaults/98-net-ifaces && echo "shell syntax ok"
+          sh -n files/etc/uci-defaults/99-lan-ip && echo "shell syntax ok (99)"
 
       - name: 放入第三方插件（Tailscale 面板 + Lucky）
         run: |
@@ -232,10 +294,14 @@ jobs:
             echo "- **ZTE IPTV**：luci-app-zte-iptv + zte-iptv-omcproxy + zte-iptv-msd"
             echo "- **NPU/CCI/NPPT 超频**：Web「系统 - ZTE OC」（luci-app-zte-oc，20s 确认否则自动回滚）"
             echo ""
-            echo "## 网络地址（与上一版不同）"
+            echo "## 网络（与上一版不同）"
             echo ""
-            echo "- 默认 LAN：**10.10.10.1/24**（由 config_generate 改为 10.10.10.1），刷后需把电脑改到 10.10.10.2 等同网段。"
-            echo "- 其余一律保持设备默认（DHCP 从 10.10.10.100 起、防火墙/无线默认）。"
+            echo "- 默认 LAN：**10.10.10.1/24**，刷后电脑需改到 10.10.10.x。"
+            echo "- 首次启动自动补齐三个接口："
+            echo "  - \`wan\` ：DHCP 客户端，网卡自动探测（优先 veip*/pond*/wwan*，否则取非 LAN 的第一个网卡）"
+            echo "  - \`wan6\`：DHCPv6（reqaddress=try, reqprefix=auto，同一网卡）"
+            echo "  - \`tailscale\`：proto none + device tailscale0（Tailscale 登录后自动接管）"
+            echo "- 三个接口均归入 firewall 的 wan 区；其余（拨号方式、DNS、无线）保持设备默认。"
             echo ""
             echo "## 本次编译对应的最近提交"
             echo ""
@@ -243,12 +309,13 @@ jobs:
             echo ""
             echo "## 刷机与使用提醒"
             echo ""
-            echo "- 超频首调会先改写频点并在 20 秒内要求确认，无确认自动回滚；建议先小步、盯着温度。"
+            echo "- WAN 网卡是自动探测的，若你的 PON 口叫别的名字，刷完在 LuCI 里把 wan/wan6 的 device 改一下即可。"
+            echo "- 超频首调会先改写频点并在 20 秒内要求确认，无确认自动回滚。"
             echo "- 本版包体较大（Tailscale + Lucky），刷前确认 rootfs 余量，全程不断电。"
             echo "- 刷前备份 env / kernel / ubi。"
             echo '- 校验：`sha256sum -c SHA256SUMS.txt`'
           } > "$GITHUB_WORKSPACE/release-body.md"
-          head -40 "$GITHUB_WORKSPACE/release-body.md"
+          head -50 "$GITHUB_WORKSPACE/release-body.md"
 
       - name: 发布 Release
         uses: softprops/action-gh-release@v2
