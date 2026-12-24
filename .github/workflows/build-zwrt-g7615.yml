@@ -1,10 +1,10 @@
 name: Build ZWRT - ZTE G7615 V1 (Syzygy)
 
 # 目标：ZTE ZXHN G7615（V1，ZX279132 + Syzygy U-Boot 2025.01-m6.16 双 UBI）
-# 底座：锁定 44bd614（已验证提交），不引入上游最新未验证的修正；只追加 ZMesh。
-# 命名：界面版本显示 ZWRT R<yy.mm.dd>（源码 VERSION_DIST 默认即 ZWRT，VERSION_NUMBER 由本 workflow 注入），
-#       文件 ZWRT-R<yy.mm.dd>_G7615-squashfs-sysupgrade.bin + -initramfs.itb
-# 触发：① 手动 workflow_dispatch；② 推送改动到 configs-g7615/、本文件或 trigger-g7615.txt。
+# 底座：a73ee058（2026-12-23 14:34，含上游 12-23 合并的修复；不含 12-24 新提交 693c4db 的超频）
+# 内容：ZMesh（设备默认包保留）
+# 命名：界面版本显示 ZWRT R<yy.mm.dd>，文件 ZWRT-R<yy.mm.dd>_G7615-squashfs-sysupgrade.bin + -initramfs.itb
+# 回退：ZWRT_REF 改回 44bd6145ddebf6e445fcff20ab23efc170bd88e0
 on:
   workflow_dispatch:
     inputs:
@@ -13,9 +13,9 @@ on:
         required: true
         default: fxfall/ZWRT
       zwrt_ref:
-        description: "要编译的分支 / tag / commit（默认锁定 44bd614；想跟最新就填 next）"
+        description: "分支 / tag / commit（默认 a73ee058；已验证回退基线 44bd6145）"
         required: true
-        default: 44bd6145ddebf6e445fcff20ab23efc170bd88e0
+        default: a73ee058fc781bc52e2872eb00ca7b637c405c75
       jobs:
         description: "编译并发数（标准 runner 建议 4）"
         required: true
@@ -30,7 +30,7 @@ on:
 env:
   TZ: Asia/Shanghai
   ZWRT_REPO: ${{ inputs.zwrt_repo || 'fxfall/ZWRT' }}
-  ZWRT_REF: ${{ inputs.zwrt_ref || '44bd6145ddebf6e445fcff20ab23efc170bd88e0' }}
+  ZWRT_REF: ${{ inputs.zwrt_ref || 'a73ee058fc781bc52e2872eb00ca7b637c405c75' }}
   JOBS: ${{ inputs.jobs || '4' }}
 
 permissions:
@@ -95,7 +95,6 @@ jobs:
       - name: 注入版本号 + 生成并校验 .config
         run: |
           cd zwrt
-          # 这套源码 VERSION_DIST 兜底值已经是 ZWRT；只需把 VERSION_NUMBER 的兜底值换成 R<yy.mm.dd>
           sed -i "s|,25.12-SNAPSHOT)|,${ZWRT_VER})|" include/version.mk
           grep -nE '^VERSION_(NUMBER|DIST):' include/version.mk
           grep -q ",${ZWRT_VER})" include/version.mk || { echo "::error::VERSION_NUMBER 注入失败"; exit 1; }
@@ -162,11 +161,18 @@ jobs:
             echo "ZWRT $ZWRT_REF @ $ZWRT_SHA"
             echo "固件版本：ZWRT $ZWRT_VER"
             echo ""
-            echo "> **本版未实机验证（预发布）**：同一底座（44bd614）的 G7615 镜像此前刷入后不启动，本版只在其上追加了 ZMesh。"
-            echo "> 请先用附带的 initramfs 在 U-Boot 里 RAM 启动验证（不写 flash），确认网卡/PON/分区正常后再 sysupgrade。"
+            echo "> **本版未实机验证（预发布）**：此前 44bd614 基线的 G7615 镜像刷入后不启动。"
+            echo "> 本版换了底座（a73ee058），必须先用附带的 initramfs 在 U-Boot 里 RAM 启动验证（不写 flash）。"
             echo ""
             echo "设备：ZTE ZXHN G7615（V1，ZX279132，Syzygy U-Boot 双 UBI）"
             echo "构建：GitHub Actions run #${{ github.run_number }}，$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            echo ""
+            echo "## 相对上一版的差异（底座 44bd614 → a73ee058）"
+            echo ""
+            echo "- zte: zx279132：解 PCIe0 Gen2、MPS=256B，MT7916 1-HIF 速率保护"
+            echo "- mt76：修 reset 后 TX 卡死、注销时的竞争条件"
+            echo "- zmesh：修 TP-Link TPDS 周期性断连、802.11r / 5GHz / 未改动 profile 相关问题"
+            echo "- zte, zmesh：reload_config 时能重新拉起被关掉的服务"
             echo ""
             echo "## 本次编译对应的最近提交"
             echo ""
@@ -175,7 +181,7 @@ jobs:
             echo "## 刷机前置条件（重要）"
             echo ""
             echo "- 本包是 **Syzygy 双 UBI** 镜像（12 MiB FIT kernel + 104 MiB rootfs UBI + 125 MiB rootfs_data UBI）。"
-            echo "- 机器必须已刷入 **Syzygy U-Boot 2025.01-m6.16**；原厂 OEM U-Boot + CI_UBIPART=kernel2 的分区布局与本镜像不兼容。"
+            echo "- 机器必须已刷入 **Syzygy U-Boot 2025.01-m6.16**。"
             echo "- 先用 U-Boot 加载本包附带的 initramfs `.itb` 进 RAM 系统，确认网卡/PON 正常，再刷 sysupgrade.bin。"
             echo '- 刷前备份 `env` / `kernel` / `rootfs` / `rootfs_data`，全程不断电。'
             echo '- 校验：`sha256sum -c SHA256SUMS.txt`'
