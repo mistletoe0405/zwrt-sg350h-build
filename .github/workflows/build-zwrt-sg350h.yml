@@ -1,10 +1,10 @@
 name: Build ZWRT - STAR SG350H (stock)
 
 # 目标：STAR SG350H（ZTE ZX279133，zxboot-ubi 单 FIT 槽 + 211 MiB 共享 UBI）
-# 底座：693c4db（HEAD，含上游 12-23 全部修复 + zx279133 NPU/CCI/NPPT 超频与 luci-app-zte-oc）
-# 内容：ZMesh + Tailscale（中文面板）+ Lucky + ZTE IPTV + 超频面板
+# 底座：693c4db（含上游 12-23 修复 + zx279133 NPU/CCI/NPPT 超频与 luci-app-zte-oc）
+# 内容：ZMesh + Tailscale（中文面板）+ Lucky + ZTE IPTV + 超频面板 + 集客 AC
+# 网络：默认 LAN 10.10.10.1/24；首次启动自动补齐 wan / wan6 / tailscale
 # 命名：界面 ZWRT R<yy.mm.dd>，文件 ZWRT-R<yy.mm.dd>_SG350H-squashfs-sysupgrade.bin
-# 回退：ZWRT_REF 改回 a73ee058（无超频）或 44bd6145（已验证基线）
 on:
   workflow_dispatch:
     inputs:
@@ -34,6 +34,8 @@ env:
   JOBS: ${{ inputs.jobs || '4' }}
   TAILSCALE_LUCI_REPO: https://github.com/Tokisaki-Galaxy/luci-app-tailscale-community
   LUCKY_REPO: https://github.com/gdy666/luci-app-lucky
+  GECOO_AC_URL: https://aka.doubaocdn.com/s/MDkc6UvsdF
+  GECOO_LUCI_URL: https://aka.doubaocdn.com/s/erbAaD7tb8
 
 permissions:
   contents: write
@@ -94,13 +96,114 @@ jobs:
           ./scripts/feeds update -a
           ./scripts/feeds install -a
 
+      - name: 设置默认 LAN 地址 10.10.10.1
+        run: |
+          cd zwrt
+          f=package/base-files/files/bin/config_generate
+          grep -n '192\.168\.1\.1' "$f" || true
+          sed -i 's|192\.168\.1\.1|10.10.10.1|g' "$f"
+          grep -q '10\.10\.10\.1' "$f" || { echo "::error::LAN IP 未注入"; exit 1; }
+          mkdir -p files/etc/uci-defaults
+          cat > files/etc/uci-defaults/99-lan-ip <<'UCI'
+          #!/bin/sh
+          uci -q get network.lan >/dev/null || exit 0
+          [ "$(uci -q get network.lan.ipaddr)" = "10.10.10.1" ] && exit 0
+          uci -q set network.lan.ipaddr='10.10.10.1'
+          uci -q commit network
+          exit 0
+          UCI
+          chmod 755 files/etc/uci-defaults/99-lan-ip
+
+      - name: 生成 wan / wan6 / tailscale 接口（首次启动）
+        run: |
+          cd zwrt
+          mkdir -p files/etc/uci-defaults
+          cat > files/etc/uci-defaults/98-net-ifaces <<'UCI'
+          #!/bin/sh
+          # 首次启动补齐 WAN 侧接口，不碰 LAN 地址以外的默认值
+          [ -f /etc/config/network ] || exit 0
+
+          if [ -z "$(uci -q get network.wan)" ]; then
+              cand=""
+              dflt=""
+              for c in $(ls /sys/class/net 2>/dev/null); do
+                  case "$c" in
+                      lo|br-lan|lan*|tailscale*|wlan*|phy*|sit*|ip6*|teql*|bond*) continue ;;
+                  esac
+                  case "$c" in
+                      veip*|pon*|wwan*) cand="$c"; break ;;
+                  esac
+                  [ -z "$dflt" ] && dflt="$c"
+              done
+              [ -z "$cand" ] && cand="$dflt"
+              echo "[98-net-ifaces] WAN 网卡探测结果：${cand:-未找到}"
+
+              uci -q set network.wan=interface
+              uci -q set network.wan.proto='dhcp'
+              [ -n "$cand" ] && uci -q set network.wan.device="$cand"
+
+              uci -q set network.wan6=interface
+              uci -q set network.wan6.proto='dhcpv6'
+              uci -q set network.wan6.reqaddress='try'
+              uci -q set network.wan6.reqprefix='auto'
+              [ -n "$cand" ] && uci -q set network.wan6.device="$cand"
+
+              uci -q commit network
+          fi
+
+          if [ -z "$(uci -q get network.tailscale)" ]; then
+              uci -q set network.tailscale=interface
+              uci -q set network.tailscale.proto='none'
+              uci -q set network.tailscale.device='tailscale0'
+              uci -q set network.tailscale.auto='1'
+              uci -q commit network
+          fi
+
+          if uci -q get firewall.wan >/dev/null; then
+              for n in wan wan6 tailscale; do
+                  uci -q del_list firewall.wan.network="$n"
+                  uci -q add_list firewall.wan.network="$n"
+              done
+              uci -q commit firewall
+          fi
+
+          exit 0
+          UCI
+          chmod 755 files/etc/uci-defaults/98-net-ifaces
+          sh -n files/etc/uci-defaults/98-net-ifaces && echo "shell syntax ok"
+          sh -n files/etc/uci-defaults/99-lan-ip && echo "shell syntax ok (99)"
+
+      - name: 集成集客 AC（gecoosac + luci-app-gecoosac，ipk 解包注入 rootfs）
+        run: |
+          cd zwrt
+          rm -rf /tmp/gecoo && mkdir -p /tmp/gecoo/dl /tmp/gecoo/x
+          n=0
+          for u in "$GECOO_AC_URL" "$GECOO_LUCI_URL"; do
+            n=$((n+1))
+            echo "下载第 $n 个 ipk：$u"
+            curl -fL --retry 3 --retry-delay 2 --connect-timeout 20 -o "/tmp/gecoo/dl/$n.ipk" "$u" || { echo "::error::下载 ipk 失败：$u"; exit 1; }
+            ls -l "/tmp/gecoo/dl/$n.ipk"
+          done
+          for ipk in /tmp/gecoo/dl/*.ipk; do
+            rm -rf /tmp/gecoo/x && mkdir -p /tmp/gecoo/x
+            ( cd /tmp/gecoo/x && tar -xf "$ipk" && tar -xzf data.tar.gz && rm -f data.tar.gz control.tar.gz debian-binary )
+            echo "--- $ipk 内容 ---"
+            find /tmp/gecoo/x -maxdepth 3 -type f | head -20
+            cp -a /tmp/gecoo/x/. files/
+          done
+          chmod 755 files/usr/bin/gecoosac files/etc/init.d/gecoosac
+          chmod 644 files/etc/config/gecoosac
+          test -x files/usr/bin/gecoosac || { echo "::error::gecoosac 二进制未就位"; exit 1; }
+          test -f files/etc/init.d/gecoosac || { echo "::error::gecoosac init 脚本未就位"; exit 1; }
+          test -f files/usr/lib/lua/luci/controller/gecoosac.lua || { echo "::error::LuCI 控制器未就位"; exit 1; }
+          file files/usr/bin/gecoosac
+          ls -lh files/usr/bin/gecoosac
+
       - name: 放入第三方插件（Tailscale 面板 + Lucky）
         run: |
           cd "$GITHUB_WORKSPACE"
           git clone --depth 1 "$TAILSCALE_LUCI_REPO" /tmp/lat
           cp -r /tmp/lat/luci-app-tailscale-community zwrt/package/
-          # 上游 po 叫 community.po，视图是 view/tailscale.js：luci.mk 按 po 文件名出 lmo，
-          # 名字对不上就加载不到翻译（面板一直是英文），所以补两份副本。
           cd zwrt/package/luci-app-tailscale-community/po
           for l in zh_Hans zh_Hant; do
             if [ -f "$l/community.po" ]; then
@@ -108,13 +211,11 @@ jobs:
               cp "$l/community.po" "$l/tailscale-community.po"
             fi
           done
-          ls -1 zh_Hans
           test -f zh_Hans/tailscale.po || { echo "::error::zh_Hans/tailscale.po 缺失"; exit 1; }
           cd "$GITHUB_WORKSPACE"
           git clone --depth 1 "$LUCKY_REPO" /tmp/lk
           cp -r /tmp/lk/luci-app-lucky zwrt/package/
           cp -r /tmp/lk/lucky zwrt/package/
-          ls -1 zwrt/package/luci-app-lucky/po
           test -d zwrt/package/luci-app-lucky/po/zh_Hans || { echo "::error::lucky zh_Hans 缺失"; exit 1; }
 
       - name: 注入版本号 + 生成并校验 .config
@@ -134,18 +235,11 @@ jobs:
                    CONFIG_PACKAGE_luci-i18n-tailscale-community-zh-cn \
                    CONFIG_PACKAGE_lucky CONFIG_PACKAGE_luci-app-lucky \
                    CONFIG_PACKAGE_luci-app-zte-iptv \
-                   CONFIG_PACKAGE_luci-app-zte-oc; do
-            if grep -q "^$s=y" .config; then echo "OK   $s"; else echo "MISS $s"; fi
-          done
-          for s in CONFIG_PACKAGE_zmeshd CONFIG_PACKAGE_zmeshd-ir CONFIG_PACKAGE_zmesh-ctl \
-                   CONFIG_PACKAGE_luci-app-zmesh CONFIG_PACKAGE_luci-i18n-zmesh-zh-cn \
-                   CONFIG_ZMESH_BUILD_FULL CONFIG_ZMESH_ENABLE_DLOPEN \
-                   CONFIG_PACKAGE_tailscale CONFIG_PACKAGE_luci-app-tailscale-community \
-                   CONFIG_PACKAGE_lucky CONFIG_PACKAGE_luci-app-lucky \
-                   CONFIG_PACKAGE_luci-app-zte-iptv \
-                   CONFIG_PACKAGE_luci-app-zte-oc; do
+                   CONFIG_PACKAGE_luci-app-zte-oc \
+                   CONFIG_PACKAGE_luci-compat CONFIG_PACKAGE_luci-lua-runtime; do
             grep -q "^$s=y" .config || { echo "::error::符号 $s 未生效"; exit 1; }
           done
+          echo "--- 符号校验全部通过 ---"
 
       - name: 预下载源码包
         continue-on-error: true
@@ -192,31 +286,40 @@ jobs:
             echo "ZWRT $ZWRT_REF @ $ZWRT_SHA"
             echo "固件版本：ZWRT $ZWRT_VER"
             echo ""
-            echo "> **预发布**：底座 693c4db（含 NPU/CCI/NPPT 超频提交），未实机验证。"
+            echo "> 预发布：底座 693c4db（含 NPU/CCI/NPPT 超频提交），未实机验证。"
             echo ""
             echo "设备：STAR SG350H（ZTE ZX279133）"
             echo "构建：GitHub Actions run #${{ github.run_number }}，$(date -u +%Y-%m-%dT%H:%M:%SZ)"
             echo ""
             echo "## 本版包含"
             echo ""
-            echo "- **ZMesh**：Web「网络 - ZMesh」（主控：zmeshd / zmeshd-ir / zmesh-ctl，FULL + DLOPEN）"
-            echo "- **Tailscale**：Web「VPN - Tailscale」（luci-app-tailscale-community，已补 zh_Hans → 中文面板）"
-            echo "- **Lucky**：Web「服務 - Lucky」（gdy666 第三方包，arm64 预编译二进制）"
-            echo "- **ZTE IPTV**：luci-app-zte-iptv + zte-iptv-omcproxy + zte-iptv-msd"
-            echo "- **NPU/CCI/NPPT 超频**：Web「系统 - ZTE OC」（luci-app-zte-oc，20s 确认否则自动回滚）"
+            echo "- ZMesh：Web 网络 - ZMesh（zmeshd / zmeshd-ir / zmesh-ctl）"
+            echo "- Tailscale：Web VPN - Tailscale，已补 zh_Hans 中文面板"
+            echo "- Lucky：Web 服务 - Lucky（arm64 预编译）"
+            echo "- ZTE IPTV：luci-app-zte-iptv + omcproxy + msd"
+            echo "- NPU/CCI/NPPT 超频：Web 系统 - ZTE OC，20s 确认否则自动回滚"
+            echo "- 集客 AC（gecoosac 2.2.20251015-r10）：Web 服务 - 集客AC，端口 60650，enabled=0 需手动开"
+            echo ""
+            echo "## 网络"
+            echo ""
+            echo "- 默认 LAN 10.10.10.1/24，刷后电脑需改到 10.10.10.x"
+            echo "- 首次启动自动补齐 wan（DHCP 自动探测网卡）、wan6（DHCPv6）、tailscale（tailscale0）"
+            echo "- 三接口均归入 firewall 的 wan 区"
+            echo ""
+            echo "## 集客 AC 启用"
+            echo ""
+            echo "uci set gecoosac.config.enabled=1 && uci commit gecoosac && /etc/init.d/gecoosac enable && /etc/init.d/gecoosac start"
             echo ""
             echo "## 本次编译对应的最近提交"
             echo ""
-            git log --pretty='- `%h` %s（%an, %ad）' --date=short -n 10
+            git log --pretty='- %h %s（%an, %ad）' --date=short -n 10
             echo ""
-            echo "## 刷机与使用提醒"
+            echo "## 刷机提醒"
             echo ""
-            echo "- 超频首调会先改写频点并在 20 秒内要求确认，无确认自动回滚；建议先小步、盯着温度。"
-            echo "- 本版包体较大（Tailscale + Lucky），刷前确认 rootfs 余量，全程不断电。"
-            echo "- 刷前备份 env / kernel / ubi。"
-            echo '- 校验：`sha256sum -c SHA256SUMS.txt`'
+            echo "- 包体较大（Tailscale + Lucky + gecoosac），刷前确认 rootfs 余量，全程不断电"
+            echo "- 刷前备份 env / kernel / ubi；校验 sha256sum -c SHA256SUMS.txt"
           } > "$GITHUB_WORKSPACE/release-body.md"
-          head -40 "$GITHUB_WORKSPACE/release-body.md"
+          head -45 "$GITHUB_WORKSPACE/release-body.md"
 
       - name: 发布 Release
         uses: softprops/action-gh-release@v2
