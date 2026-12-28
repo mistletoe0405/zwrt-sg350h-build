@@ -1,10 +1,9 @@
 name: Build ZWRT - STAR SG350H (stock)
 
 # 目标：STAR SG350H（ZTE ZX279133，zxboot-ubi 单 FIT 槽 + 211 MiB 共享 UBI）
-# 底座：2160be0（2026-12-25 上游最新，含 zmesh PR#543 / ZX279133 ASoC / MT7993 WOE）
-# 内容：ZMesh + Tailscale（中文面板）+ Lucky + ZTE IPTV + 超频面板
-# 网络：全部设备默认（LAN 192.168.1.1，不预建 wan/wan6，不自动建 tailscale 接口）
-# 集客 AC：不预装，刷后手动 opkg install
+# 底座：c5764c3（2026-12-27 上游最新）
+# 内容：ZMesh（刚需）+ Prism + Lumen + ZTE IPTV + Tailscale（中文）+ Lucky + 超频面板
+# 网络：全部设备默认；集客 AC 不预装
 # 命名：界面 ZWRT R<yy.mm.dd>，文件 ZWRT-R<yy.mm.dd>_SG350H-squashfs-sysupgrade.bin
 on:
   workflow_dispatch:
@@ -14,9 +13,9 @@ on:
         required: true
         default: fxfall/ZWRT
       zwrt_ref:
-        description: "分支 / tag / commit（默认 2160be0；回退 693c4db / a73ee058 / 44bd6145）"
+        description: "分支 / tag / commit（默认 c5764c3；回退 2160be0 / 693c4db / 44bd6145）"
         required: true
-        default: 2160be0eda980bd2a0a65b8e88df69c853af331c
+        default: c5764c3e848919c5e3c1ffaf8b5f1630f5f5dc76
       jobs:
         description: "编译并发数（标准 runner 建议 4）"
         required: true
@@ -31,7 +30,7 @@ on:
 env:
   TZ: Asia/Shanghai
   ZWRT_REPO: ${{ inputs.zwrt_repo || 'fxfall/ZWRT' }}
-  ZWRT_REF: ${{ inputs.zwrt_ref || '2160be0eda980bd2a0a65b8e88df69c853af331c' }}
+  ZWRT_REF: ${{ inputs.zwrt_ref || 'c5764c3e848919c5e3c1ffaf8b5f1630f5f5dc76' }}
   JOBS: ${{ inputs.jobs || '4' }}
   TAILSCALE_LUCI_REPO: https://github.com/Tokisaki-Galaxy/luci-app-tailscale-community
   LUCKY_REPO: https://github.com/gdy666/luci-app-lucky
@@ -127,8 +126,23 @@ jobs:
           for s in CONFIG_PACKAGE_zmeshd CONFIG_PACKAGE_zmeshd-ir CONFIG_PACKAGE_zmesh-ctl \
                    CONFIG_PACKAGE_luci-app-zmesh CONFIG_PACKAGE_luci-i18n-zmesh-zh-cn \
                    CONFIG_ZMESH_BUILD_FULL CONFIG_ZMESH_ENABLE_DLOPEN \
+                   CONFIG_PACKAGE_luci-app-prism CONFIG_PACKAGE_kmod-npu-tun \
+                   CONFIG_PACKAGE_kmod-nft-tproxy CONFIG_PACKAGE_kmod-nft-socket \
+                   CONFIG_PACKAGE_luci-app-lumen \
                    CONFIG_PACKAGE_tailscale CONFIG_PACKAGE_luci-app-tailscale-community \
                    CONFIG_PACKAGE_luci-i18n-tailscale-community-zh-cn \
+                   CONFIG_PACKAGE_lucky CONFIG_PACKAGE_luci-app-lucky \
+                   CONFIG_PACKAGE_luci-app-zte-iptv \
+                   CONFIG_PACKAGE_luci-app-zte-oc; do
+            if grep -q "^$s=y" .config; then echo "OK   $s"; else echo "MISS $s"; fi
+          done
+          for s in CONFIG_PACKAGE_zmeshd CONFIG_PACKAGE_zmeshd-ir CONFIG_PACKAGE_zmesh-ctl \
+                   CONFIG_PACKAGE_luci-app-zmesh CONFIG_PACKAGE_luci-i18n-zmesh-zh-cn \
+                   CONFIG_ZMESH_BUILD_FULL CONFIG_ZMESH_ENABLE_DLOPEN \
+                   CONFIG_PACKAGE_luci-app-prism CONFIG_PACKAGE_kmod-npu-tun \
+                   CONFIG_PACKAGE_kmod-nft-tproxy CONFIG_PACKAGE_kmod-nft-socket \
+                   CONFIG_PACKAGE_luci-app-lumen \
+                   CONFIG_PACKAGE_tailscale CONFIG_PACKAGE_luci-app-tailscale-community \
                    CONFIG_PACKAGE_lucky CONFIG_PACKAGE_luci-app-lucky \
                    CONFIG_PACKAGE_luci-app-zte-iptv \
                    CONFIG_PACKAGE_luci-app-zte-oc; do
@@ -181,30 +195,30 @@ jobs:
             echo "ZWRT $ZWRT_REF @ $ZWRT_SHA"
             echo "固件版本：ZWRT $ZWRT_VER"
             echo ""
-            echo "> 预发布：底座 2160be0（2026-12-25 上游最新），未实机验证。"
+            echo "> 预发布：底座 c5764c3（2026-12-27 上游最新），未实机验证。"
             echo ""
             echo "设备：STAR SG350H（ZTE ZX279133）"
             echo "构建：GitHub Actions run #${{ github.run_number }}，$(date -u +%Y-%m-%dT%H:%M:%SZ)"
             echo ""
             echo "## 本版包含"
             echo ""
-            echo "- ZMesh：Web 网络 - ZMesh（含上游 PR#543：从属 radio 设置、实时状态上报、全网频段切换）"
-            echo "- Tailscale：Web VPN - Tailscale，已补 zh_Hans 中文面板"
-            echo "- Lucky：Web 服务 - Lucky（arm64 预编译）"
-            echo "- ZTE IPTV：luci-app-zte-iptv + omcproxy + msd"
+            echo "- ZMesh（刚需）：含上游新修复（主控重启保留从节点、主信道校验、5G 中心信道/band-steer 修复）"
+            echo "- Prism 2.0.0：策略路由 + NPU 桥接（kmod-npu-tun / nft-tproxy / nft-socket 已显式开启）"
+            echo "- Lumen 1.2.1：纯 C 轻量边缘网关"
+            echo "- ZTE IPTV：luci-app-zte-iptv + omcproxy + msd（含上游 snooping 修复）"
+            echo "- Tailscale：中文面板（zh_Hans 已补 tailscale.po）"
+            echo "- Lucky（arm64 预编译）"
             echo "- NPU/CCI/NPPT 超频：Web 系统 - ZTE OC，20s 确认否则自动回滚"
             echo ""
-            echo "## 网络（本版回到设备默认）"
+            echo "## 网络（设备默认）"
             echo ""
-            echo "- LAN 192.168.1.1/24，出厂默认配置，不预建 wan / wan6 / tailscale 接口"
-            echo "- 需要 WAN 侧，在 LuCI 或终端自行新建（uci add network interface）"
+            echo "- LAN 192.168.1.1/24，不预建 wan/wan6/tailscale 接口，需要时 LuCI 自行新建"
+            echo "- 集客 AC 不预装，刷后 opkg 手动安装"
             echo ""
-            echo "## 集客 AC（本版不预装）"
+            echo "## 使用提醒"
             echo ""
-            echo "刷后手动安装，两个 ipk 放 /tmp 后："
-            echo "opkg install --force-reinstall /tmp/gecoosac_2.2.20251015-r10_aarch64_cortex-a53.ipk"
-            echo "opkg install --force-reinstall /tmp/luci-app-gecoosac_2.2-r15_all.ipk"
-            echo "依赖 luci-compat / luci-lua-runtime，本版已内置"
+            echo "- Prism 与 Lumen 都会接管分流/网关功能，建议先只启用一个，确认转发正常后再试另一个"
+            echo "- 本次底座跨度大（2160be0 → c5764c3，89 个提交），ZMesh 行为有变更，刷后先验证组网"
             echo ""
             echo "## 本次编译对应的最近提交"
             echo ""

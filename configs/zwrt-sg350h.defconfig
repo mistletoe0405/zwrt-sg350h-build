@@ -1,14 +1,13 @@
 # ZWRT / STAR SG350H 种子配置
-# 底座：上游最新 2160be0（2026-12-25，含 zmesh 带切换/从属 radio、ZX279133 ASoC）
-# 功能：ZMesh + Tailscale（中文面板）+ Lucky + ZTE IPTV + NPU/CCI 超频
-# 网络：全部设备默认（LAN 192.168.1.1，不预建 wan/wan6）
-# 集客 AC：不预装，后续手动 opkg 安装
+# 底座：c5764c3（2026-12-27 上游最新，含 zmesh 持久化/信道修复、WOE 超时、IPTV snooping 修复）
+# 功能：ZMesh（刚需）+ Prism + Lumen + ZTE IPTV + Tailscale（中文）+ Lucky + NPU/CCI 超频
+# 网络：全部设备默认（LAN 192.168.1.1，不预建 wan/wan6）；集客 AC 不预装
 
 CONFIG_TARGET_zte=y
 CONFIG_TARGET_zte_zx279133=y
 CONFIG_TARGET_zte_zx279133_DEVICE_star_sg350h=y
 
-# ---- ZMesh ----
+# ---- ZMesh（刚需）----
 CONFIG_PACKAGE_zmeshd-ir=y
 CONFIG_PACKAGE_zmeshd=y
 CONFIG_PACKAGE_zmesh-ctl=y
@@ -17,30 +16,43 @@ CONFIG_PACKAGE_luci-i18n-zmesh-zh-cn=y
 CONFIG_ZMESH_BUILD_FULL=y
 CONFIG_ZMESH_ENABLE_DLOPEN=y
 
-# ---- Tailscale（守护进程 + 带简中翻译的面板）----
-CONFIG_PACKAGE_tailscale=y
-CONFIG_PACKAGE_luci-app-tailscale-community=y
-CONFIG_PACKAGE_luci-i18n-tailscale-community-zh-cn=y
+# ---- Prism（策略路由 + NPU 桥接）----
+CONFIG_PACKAGE_luci-app-prism=y
+CONFIG_PACKAGE_kmod-npu-tun=y
+CONFIG_PACKAGE_kmod-nft-core=y
+CONFIG_PACKAGE_kmod-nft-tproxy=y
+CONFIG_PACKAGE_kmod-nft-socket=y
 
-# ---- Lucky（源码仓外的第三方包，由 workflow 注入 package/）----
-CONFIG_PACKAGE_lucky=y
-CONFIG_PACKAGE_luci-app-lucky=y
+# ---- Lumen（纯 C 轻量边缘网关）----
+CONFIG_PACKAGE_luci-app-lumen=y
+CONFIG_PACKAGE_libopenssl=y
+CONFIG_PACKAGE_ca-bundle=y
 
 # ---- ZTE IPTV ----
 CONFIG_PACKAGE_luci-app-zte-iptv=y
 CONFIG_PACKAGE_zte-iptv-omcproxy=y
 CONFIG_PACKAGE_zte-iptv-msd=y
 
+# ---- Tailscale（守护进程 + 简中面板）----
+CONFIG_PACKAGE_tailscale=y
+CONFIG_PACKAGE_luci-app-tailscale-community=y
+CONFIG_PACKAGE_luci-i18n-tailscale-community-zh-cn=y
+
+# ---- Lucky ----
+CONFIG_PACKAGE_lucky=y
+CONFIG_PACKAGE_luci-app-lucky=y
+
 # ---- zx279133 NPU/CCI/NPPT 超频界面 ----
 CONFIG_PACKAGE_luci-app-zte-oc=y
 CONFIG_PACKAGE_ucode-mod-fs=y
 CONFIG_PACKAGE_ucode-mod-uci=y
 
-# ---- Lua / LuCI 兼容层（Lucky 等 lua 控制器面板依赖）----
+# ---- Lua / LuCI 兼容层 ----
 CONFIG_PACKAGE_luci-compat=y
 CONFIG_PACKAGE_luci-lua-runtime=y
 
 # ---- 明确不选的 ----
 # zmesh-agent / zmesh-prplmesh  与 zmeshd 角色重复
+# luci-app-flowproxy  与 Prism 功能重叠，本次不加
 # gecoosac / luci-app-gecoosac  不预装，后续手动 opkg 安装
-# luci-app-prism / zte-audit / fwupdate / lumen  本次不加
+# zte-audit / fwupdate / zte-ops / ip6-mtu  本次不加
