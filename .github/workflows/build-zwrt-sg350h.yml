@@ -1,9 +1,9 @@
 name: Build ZWRT - STAR SG350H (stock)
 
 # 目标：STAR SG350H（ZTE ZX279133，zxboot-ubi 单 FIT 槽 + 211 MiB 共享 UBI）
-# 底座：c5764c3（2026-12-27 上游最新）
-# 内容：ZMesh（刚需）+ Prism + Lumen + ZTE IPTV + Tailscale（中文）+ Lucky + 超频面板
-# 网络：全部设备默认；集客 AC 不预装
+# 底座：0202a35（2026-12-29 上游最新）
+# 内容：ZMesh（刚需）+ Prism + Lumen + ZTE IPTV + Tailscale（中文）+ Lucky + 超频面板 + 集客 AC
+# 网络：全部设备默认
 # 命名：界面 ZWRT R<yy.mm.dd>，文件 ZWRT-R<yy.mm.dd>_SG350H-squashfs-sysupgrade.bin
 on:
   workflow_dispatch:
@@ -13,9 +13,9 @@ on:
         required: true
         default: fxfall/ZWRT
       zwrt_ref:
-        description: "分支 / tag / commit（默认 c5764c3；回退 2160be0 / 693c4db / 44bd6145）"
+        description: "分支 / tag / commit（默认 0202a35；回退 c5764c3 / 2160be0 / 693c4db / 44bd6145）"
         required: true
-        default: c5764c3e848919c5e3c1ffaf8b5f1630f5f5dc76
+        default: 0202a35d5051ee2ded629551ddfcebefeb9e7df8
       jobs:
         description: "编译并发数（标准 runner 建议 4）"
         required: true
@@ -30,10 +30,12 @@ on:
 env:
   TZ: Asia/Shanghai
   ZWRT_REPO: ${{ inputs.zwrt_repo || 'fxfall/ZWRT' }}
-  ZWRT_REF: ${{ inputs.zwrt_ref || 'c5764c3e848919c5e3c1ffaf8b5f1630f5f5dc76' }}
+  ZWRT_REF: ${{ inputs.zwrt_ref || '0202a35d5051ee2ded629551ddfcebefeb9e7df8' }}
   JOBS: ${{ inputs.jobs || '4' }}
   TAILSCALE_LUCI_REPO: https://github.com/Tokisaki-Galaxy/luci-app-tailscale-community
   LUCKY_REPO: https://github.com/gdy666/luci-app-lucky
+  GECO_AC_IPK: https://aka.doubaocdn.com/s/frCjVyc3Di
+  GECO_LUCI_IPK: https://aka.doubaocdn.com/s/PD6aLne7Mg
 
 permissions:
   contents: write
@@ -113,6 +115,44 @@ jobs:
           cp -r /tmp/lk/lucky zwrt/package/
           test -d zwrt/package/luci-app-lucky/po/zh_Hans || { echo "::error::lucky zh_Hans 缺失"; exit 1; }
 
+      - name: 注入集客 AC（gecoosac + LuCI 面板，解包进 rootfs）
+        run: |
+          cd "$GITHUB_WORKSPACE"
+          mkdir -p /tmp/geco
+          curl -fL --retry 5 --retry-delay 3 -o /tmp/geco/gecoosac.ipk "$GECO_AC_IPK" || { echo "::error::gecoosac.ipk 下载失败"; exit 1; }
+          curl -fL --retry 5 --retry-delay 3 -o /tmp/geco/luci-gecoosac.ipk "$GECO_LUCI_IPK" || { echo "::error::luci-gecoosac.ipk 下载失败"; exit 1; }
+          ls -l /tmp/geco
+          for pkg in gecoosac luci-gecoosac; do
+            d="/tmp/geco/ext-$pkg"
+            rm -rf "$d"; mkdir -p "$d"
+            pushd "$d" >/dev/null
+            if ! tar -xzf "/tmp/geco/$pkg.ipk" 2>/dev/null; then
+              echo "外层非 gz-tar，按 ar 解包"
+              ar x "/tmp/geco/$pkg.ipk"
+            fi
+            ls -l
+            if [ -f data.tar.gz ]; then c=data.tar.gz; elif [ -f data.tar.xz ]; then c=data.tar.xz; else echo "::error::$pkg 缺少 data.tar"; exit 1; fi
+            tar -xf "$c" -C "$GITHUB_WORKSPACE/zwrt/files"
+            popd >/dev/null
+          done
+          mkdir -p zwrt/files/etc/uci-defaults
+          cat > zwrt/files/etc/uci-defaults/99-gecoosac <<'EOF'
+          #!/bin/sh
+          # 集客 AC：注册开机自启（服务本身仍由 /etc/config/gecoosac 的 enabled 控制，出厂 0=不启动）
+          [ -x /etc/init.d/gecoosac ] && chmod 755 /etc/init.d/gecoosac
+          [ -x /etc/init.d/gecoosac ] && /etc/init.d/gecoosac enable
+          [ -x /usr/bin/gecoosac ] && chmod 755 /usr/bin/gecoosac
+          exit 0
+          EOF
+          chmod 755 zwrt/files/etc/uci-defaults/99-gecoosac
+          echo "--- 注入清单 ---"
+          find zwrt/files -type f | sort | head -40
+          test -x zwrt/files/usr/bin/gecoosac || { echo "::error::gecoosac 二进制缺失"; exit 1; }
+          test -f zwrt/files/etc/config/gecoosac || { echo "::error::gecoosac 配置缺失"; exit 1; }
+          test -f zwrt/files/etc/init.d/gecoosac || { echo "::error::gecoosac init 缺失"; exit 1; }
+          test -f zwrt/files/usr/lib/lua/luci/controller/gecoosac.lua || { echo "::error::LuCI 控制器缺失"; exit 1; }
+          du -sh zwrt/files
+
       - name: 注入版本号 + 生成并校验 .config
         run: |
           cd zwrt
@@ -133,6 +173,7 @@ jobs:
                    CONFIG_PACKAGE_luci-i18n-tailscale-community-zh-cn \
                    CONFIG_PACKAGE_lucky CONFIG_PACKAGE_luci-app-lucky \
                    CONFIG_PACKAGE_luci-app-zte-iptv \
+                   CONFIG_PACKAGE_luci-compat CONFIG_PACKAGE_luci-lua-runtime \
                    CONFIG_PACKAGE_luci-app-zte-oc; do
             if grep -q "^$s=y" .config; then echo "OK   $s"; else echo "MISS $s"; fi
           done
@@ -145,6 +186,7 @@ jobs:
                    CONFIG_PACKAGE_tailscale CONFIG_PACKAGE_luci-app-tailscale-community \
                    CONFIG_PACKAGE_lucky CONFIG_PACKAGE_luci-app-lucky \
                    CONFIG_PACKAGE_luci-app-zte-iptv \
+                   CONFIG_PACKAGE_luci-compat CONFIG_PACKAGE_luci-lua-runtime \
                    CONFIG_PACKAGE_luci-app-zte-oc; do
             grep -q "^$s=y" .config || { echo "::error::符号 $s 未生效"; exit 1; }
           done
@@ -160,6 +202,18 @@ jobs:
         run: |
           cd zwrt
           make -j"$JOBS" V=s
+
+      - name: 校验 gecoosac 已进 rootfs
+        run: |
+          cd zwrt
+          R=$(ls -d build_dir/target-*/root-* 2>/dev/null | head -1)
+          echo "rootfs: $R"
+          test -n "$R" || { echo "::error::未找到 rootfs 目录"; exit 1; }
+          ls -l "$R/usr/bin/gecoosac" "$R/etc/config/gecoosac" \
+                "$R/etc/init.d/gecoosac" "$R/usr/lib/lua/luci/controller/gecoosac.lua"
+          test -x "$R/usr/bin/gecoosac" || { echo "::error::镜像内 gecoosac 二进制缺失"; exit 1; }
+          test -f "$R/usr/lib/lua/luci/controller/gecoosac.lua" || { echo "::error::镜像内 LuCI 控制器缺失"; exit 1; }
+          echo "--- gecoosac 已打包进镜像 ---"
 
       - name: 汇总并重命名固件
         run: |
@@ -195,30 +249,36 @@ jobs:
             echo "ZWRT $ZWRT_REF @ $ZWRT_SHA"
             echo "固件版本：ZWRT $ZWRT_VER"
             echo ""
-            echo "> 预发布：底座 c5764c3（2026-12-27 上游最新），未实机验证。"
+            echo "> 预发布：底座 0202a35（2026-12-29 上游最新），未实机验证。"
             echo ""
             echo "设备：STAR SG350H（ZTE ZX279133）"
             echo "构建：GitHub Actions run #${{ github.run_number }}，$(date -u +%Y-%m-%dT%H:%M:%SZ)"
             echo ""
             echo "## 本版包含"
             echo ""
-            echo "- ZMesh（刚需）：含上游新修复（主控重启保留从节点、主信道校验、5G 中心信道/band-steer 修复）"
-            echo "- Prism 2.0.0：策略路由 + NPU 桥接（kmod-npu-tun / nft-tproxy / nft-socket 已显式开启）"
-            echo "- Lumen 1.2.1：纯 C 轻量边缘网关"
-            echo "- ZTE IPTV：luci-app-zte-iptv + omcproxy + msd（含上游 snooping 修复）"
+            echo "- ZMesh（刚需）：含上游 f6c6666 修复（split-band 5G key、重复 AC VAP、无线回程、开机 5G AP 重载、已纳管节点恢复）与 f83f103 黑名单客户端隔离"
+            echo "- Prism 2.0.0：含 2f0b80b SOCKS5 认证修复、a60560f offload/SEC 开关"
+            echo "- Lumen 1.2.1：含 bb342d4/e9bbe2b/3db1af5 空指针与 DNS 查询错误加固"
+            echo "- ZTE IPTV：含 0202a35 set_bridge_ports() 保留非候选桥端口（pon）修复"
             echo "- Tailscale：中文面板（zh_Hans 已补 tailscale.po）"
             echo "- Lucky（arm64 预编译）"
             echo "- NPU/CCI/NPPT 超频：Web 系统 - ZTE OC，20s 确认否则自动回滚"
+            echo "- 集客 AC（gecoosac 2.2.20251015 + LuCI 面板 2.2-r15）：已解包内置 rootfs，端口 60650，出厂 enabled=0"
             echo ""
             echo "## 网络（设备默认）"
             echo ""
             echo "- LAN 192.168.1.1/24，不预建 wan/wan6/tailscale 接口，需要时 LuCI 自行新建"
-            echo "- 集客 AC 不预装，刷后 opkg 手动安装"
+            echo ""
+            echo "## 集客 AC 启用方式"
+            echo ""
+            echo "- LuCI：控制 -> Gecoos AC，勾选启用保存应用"
+            echo "- 或命令行：uci set gecoosac.config.enabled=1 && uci commit gecoosac && /etc/init.d/gecoosac restart"
+            echo "- AC 端口 60650；db 目录 /etc/gecoosac/，上传目录 /tmp/gecoosac/upload/"
             echo ""
             echo "## 使用提醒"
             echo ""
             echo "- Prism 与 Lumen 都会接管分流/网关功能，建议先只启用一个，确认转发正常后再试另一个"
-            echo "- 本次底座跨度大（2160be0 → c5764c3，89 个提交），ZMesh 行为有变更，刷后先验证组网"
+            echo "- ZMesh 行为有变更（f6c6666），刷后先验证组网再开 AC"
             echo ""
             echo "## 本次编译对应的最近提交"
             echo ""
@@ -229,7 +289,7 @@ jobs:
             echo "- 刷前确认 rootfs 余量，全程不断电；备份 env / kernel / ubi"
             echo "- 校验 sha256sum -c SHA256SUMS.txt"
           } > "$GITHUB_WORKSPACE/release-body.md"
-          head -50 "$GITHUB_WORKSPACE/release-body.md"
+          head -60 "$GITHUB_WORKSPACE/release-body.md"
 
       - name: 发布 Release
         uses: softprops/action-gh-release@v2

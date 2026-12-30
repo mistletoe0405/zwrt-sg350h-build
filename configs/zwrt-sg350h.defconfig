@@ -1,7 +1,7 @@
 # ZWRT / STAR SG350H 种子配置
-# 底座：c5764c3（2026-12-27 上游最新，含 zmesh 持久化/信道修复、WOE 超时、IPTV snooping 修复）
-# 功能：ZMesh（刚需）+ Prism + Lumen + ZTE IPTV + Tailscale（中文）+ Lucky + NPU/CCI 超频
-# 网络：全部设备默认（LAN 192.168.1.1，不预建 wan/wan6）；集客 AC 不预装
+# 底座：0202a35（2026-12-29 上游最新，含 zmesh 组网/回程修复、IPTV bridge 端口修复、Prism SOCKS5 修复、Lumen 加固）
+# 功能：ZMesh（刚需）+ Prism + Lumen + ZTE IPTV + Tailscale（中文）+ Lucky + NPU/CCI 超频 + 集客 AC（解包注入 files/）
+# 网络：全部设备默认（LAN 192.168.1.1，不预建 wan/wan6）
 
 CONFIG_TARGET_zte=y
 CONFIG_TARGET_zte_zx279133=y
@@ -47,12 +47,12 @@ CONFIG_PACKAGE_luci-app-zte-oc=y
 CONFIG_PACKAGE_ucode-mod-fs=y
 CONFIG_PACKAGE_ucode-mod-uci=y
 
-# ---- Lua / LuCI 兼容层 ----
+# ---- Lua / LuCI 兼容层（集客 AC 面板依赖 luci-compat + luci-lua-runtime）----
 CONFIG_PACKAGE_luci-compat=y
 CONFIG_PACKAGE_luci-lua-runtime=y
 
 # ---- 明确不选的 ----
 # zmesh-agent / zmesh-prplmesh  与 zmeshd 角色重复
 # luci-app-flowproxy  与 Prism 功能重叠，本次不加
-# gecoosac / luci-app-gecoosac  不预装，后续手动 opkg 安装
 # zte-audit / fwupdate / zte-ops / ip6-mtu  本次不加
+# 集客 AC 不走 feeds 包：gecoosac 与 luci-app-gecoosac 在 workflow 里解包到 files/ 随镜像打包
