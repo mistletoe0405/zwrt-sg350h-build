@@ -1,67 +1,196 @@
-# run #18 diag
-## /tmp/geco
+# run #19 diag
+## AC 注入日志尾部
++ WS=/home/runner/work/zwrt-sg350h-build/zwrt-sg350h-build
++ cd /home/runner/work/zwrt-sg350h-build/zwrt-sg350h-build
++ mkdir -p /home/runner/work/zwrt-sg350h-build/zwrt-sg350h-build/zwrt/files /home/runner/work/zwrt-sg350h-build/zwrt-sg350h-build/zwrt/files/etc/uci-defaults
++ ok=0
++ for u in "$GECO_AC_IPK" "$GECO_AC_IPK_ALT"
++ fetch https://aka.doubaocdn.com/s/frCjVyc3Di /tmp/geco/gecoosac.ipk gecoosac
++ url=https://aka.doubaocdn.com/s/frCjVyc3Di
++ out=/tmp/geco/gecoosac.ipk
++ label=gecoosac
++ echo '-- 尝试 gecoosac: https://aka.doubaocdn.com/s/frCjVyc3Di'
+-- 尝试 gecoosac: https://aka.doubaocdn.com/s/frCjVyc3Di
++ curl -fSL --retry 3 --retry-delay 2 -A 'Mozilla/5.0 (X11; Linux x86_64)' --connect-timeout 20 --max-time 300 -o /tmp/geco/gecoosac.ipk https://aka.doubaocdn.com/s/frCjVyc3Di
+  % Total    % Received % Xferd  Average Speed   Time    Time     Time  Current
+                                 Dload  Upload   Total   Spent    Left  Speed
+  0     0    0     0    0     0      0      0 --:--:-- --:--:-- --:--:--     0  0     0    0     0    0     0      0      0 --:--:-- --:--:-- --:--:--     0100     2  100     2    0     0      1      0  0:00:02  0:00:01  0:00:01     1
+  0     0    0     0    0     0      0      0 --:--:--  0:00:01 --:--:--     0  0     0    0     0    0     0      0      0 --:--:--  0:00:02 --:--:--     0  2 5307k    2  142k    0     0  42481      0  0:02:07  0:00:03  0:02:04 73050 56 5307k   56 2974k    0     0   662k      0  0:00:08  0:00:04  0:00:04  974k 82 5307k   82 4382k    0     0   804k      0  0:00:06  0:00:05  0:00:01 1091k100 5307k  100 5307k    0     0   877k      0  0:00:06  0:00:06 --:--:-- 1150k
++ tar -tzf /tmp/geco/gecoosac.ipk
+++ stat -c%s /tmp/geco/gecoosac.ipk
++ echo 'OK gecoosac 5434907 bytes'
+OK gecoosac 5434907 bytes
++ return 0
++ ok=1
++ break
++ '[' 1 = 1 ']'
++ ok=0
++ for u in "$GECO_LUCI_IPK" "$GECO_LUCI_IPK_ALT"
++ fetch https://aka.doubaocdn.com/s/PD6aLne7Mg /tmp/geco/luci-gecoosac.ipk luci-gecoosac
++ url=https://aka.doubaocdn.com/s/PD6aLne7Mg
++ out=/tmp/geco/luci-gecoosac.ipk
++ label=luci-gecoosac
++ echo '-- 尝试 luci-gecoosac: https://aka.doubaocdn.com/s/PD6aLne7Mg'
+-- 尝试 luci-gecoosac: https://aka.doubaocdn.com/s/PD6aLne7Mg
++ curl -fSL --retry 3 --retry-delay 2 -A 'Mozilla/5.0 (X11; Linux x86_64)' --connect-timeout 20 --max-time 300 -o /tmp/geco/luci-gecoosac.ipk https://aka.doubaocdn.com/s/PD6aLne7Mg
+  % Total    % Received % Xferd  Average Speed   Time    Time     Time  Current
+                                 Dload  Upload   Total   Spent    Left  Speed
+  0     0    0     0    0     0      0      0 --:--:-- --:--:-- --:--:--     0100     2  100     2    0     0      4      0 --:--:-- --:--:-- --:--:--     4100     2  100     2    0     0      4      0 --:--:-- --:--:-- --:--:--     4
+100  8547  100  8547    0     0   8161      0  0:00:01  0:00:01 --:--:--  8161
++ tar -tzf /tmp/geco/luci-gecoosac.ipk
+++ stat -c%s /tmp/geco/luci-gecoosac.ipk
++ echo 'OK luci-gecoosac 8547 bytes'
+OK luci-gecoosac 8547 bytes
++ return 0
++ ok=1
++ break
++ '[' 1 = 1 ']'
++ ls -l /tmp/geco
 total 5324
-drwxr-xr-x 2 runner runner    4096 Dec 30 11:18 ext-gecoosac
--rw-r--r-- 1 runner runner 5434907 Dec 30 11:18 gecoosac.ipk
--rw-r--r-- 1 runner runner    8547 Dec 30 11:18 luci-gecoosac.ipk
-/tmp/geco/ext-gecoosac:      directory
+-rw-r--r-- 1 runner runner    3090 Dec 30 11:24 ac.log
+-rw-r--r-- 1 runner runner 5434907 Dec 30 11:24 gecoosac.ipk
+-rw-r--r-- 1 runner runner    8547 Dec 30 11:24 luci-gecoosac.ipk
++ for pkg in gecoosac luci-gecoosac
++ d=/tmp/geco/ext-gecoosac
++ rm -rf /tmp/geco/ext-gecoosac
++ mkdir -p /tmp/geco/ext-gecoosac
++ echo '=== 处理 gecoosac'
+=== 处理 gecoosac
++ cd /tmp/geco/ext-gecoosac
++ tar -xzf /tmp/geco/gecoosac.ipk
++ ls -l /tmp/geco/ext-gecoosac
+total 5356
+-rw-r--r-- 1 runner runner     561 Oct 23  2025 control.tar.gz
+-rw-r--r-- 1 runner runner 5474038 Oct 23  2025 data.tar.gz
+-rw-r--r-- 1 runner runner       4 Oct 23  2025 debian-binary
++ c=
++ '[' -f data.tar.gz ']'
++ c=data.tar.gz
++ '[' -z data.tar.gz ']'
++ '[' -n data.tar.gz ']'
++ echo '=== 解包 gecoosac/data.tar.gz -> /home/runner/work/zwrt-sg350h-build/zwrt-sg350h-build/zwrt/files'
+=== 解包 gecoosac/data.tar.gz -> /home/runner/work/zwrt-sg350h-build/zwrt-sg350h-build/zwrt/files
++ tar -xvf /tmp/geco/ext-gecoosac/data.tar.gz -C /home/runner/work/zwrt-sg350h-build/zwrt-sg350h-build/zwrt/files
+./
+./lib/
+./lib/upgrade/
+./lib/upgrade/keep.d/
+./lib/upgrade/keep.d/gecoosac
+./usr/
+./usr/bin/
+./usr/bin/gecoosac
++ echo '=== gecoosac 完成'
+=== gecoosac 完成
++ for pkg in gecoosac luci-gecoosac
++ d=/tmp/geco/ext-luci-gecoosac
++ rm -rf /tmp/geco/ext-luci-gecoosac
++ mkdir -p /tmp/geco/ext-luci-gecoosac
++ echo '=== 处理 luci-gecoosac'
+=== 处理 luci-gecoosac
++ cd /tmp/geco/ext-luci-gecoosac
++ tar -xzf /tmp/geco/luci-gecoosac.ipk
++ ls -l /tmp/geco/ext-luci-gecoosac
+total 16
+-rw-r--r-- 1 runner runner  676 May 11  2025 control.tar.gz
+-rw-r--r-- 1 runner runner 7622 May 11  2025 data.tar.gz
+-rw-r--r-- 1 runner runner    4 May 11  2025 debian-binary
++ c=
++ '[' -f data.tar.gz ']'
++ c=data.tar.gz
++ '[' -z data.tar.gz ']'
++ '[' -n data.tar.gz ']'
++ echo '=== 解包 luci-gecoosac/data.tar.gz -> /home/runner/work/zwrt-sg350h-build/zwrt-sg350h-build/zwrt/files'
+=== 解包 luci-gecoosac/data.tar.gz -> /home/runner/work/zwrt-sg350h-build/zwrt-sg350h-build/zwrt/files
++ tar -xvf /tmp/geco/ext-luci-gecoosac/data.tar.gz -C /home/runner/work/zwrt-sg350h-build/zwrt-sg350h-build/zwrt/files
+./
+./etc/
+./etc/config/
+./etc/config/gecoosac
+./etc/gecoosac/
+./etc/gecoosac/tls/
+./etc/gecoosac/tls/1.crt
+./etc/gecoosac/tls/1.key
+./etc/init.d/
+./etc/init.d/gecoosac
+./etc/uci-defaults/
+./etc/uci-defaults/luci-gecoosac
+./etc/uci-defaults/luci-i18n-gecoosac-zh-cn
+./lib/
+./lib/upgrade/
+./lib/upgrade/keep.d/
+./lib/upgrade/keep.d/luci-app-gecoosac
+./usr/
+./usr/lib/
+./usr/lib/lua/
+./usr/lib/lua/luci/
+./usr/lib/lua/luci/controller/
+./usr/lib/lua/luci/controller/gecoosac.lua
+./usr/lib/lua/luci/i18n/
+./usr/lib/lua/luci/i18n/gecoosac.zh-cn.lmo
+./usr/lib/lua/luci/model/
+./usr/lib/lua/luci/model/cbi/
+./usr/lib/lua/luci/model/cbi/gecoosac.lua
+./usr/lib/lua/luci/view/
+./usr/lib/lua/luci/view/gecoosac/
+./usr/lib/lua/luci/view/gecoosac/gecoosac_status.htm
+./usr/share/
+./usr/share/rpcd/
+./usr/share/rpcd/acl.d/
+./usr/share/rpcd/acl.d/luci-app-gecoosac.json
++ echo '=== luci-gecoosac 完成'
+=== luci-gecoosac 完成
++ cd /home/runner/work/zwrt-sg350h-build/zwrt-sg350h-build
++ cat
++ chmod 755 zwrt/files/etc/uci-defaults/99-gecoosac
++ echo '--- 注入清单 ---'
+--- 注入清单 ---
++ find zwrt/files -type f
++ sort
+zwrt/files/etc/config/gecoosac
+zwrt/files/etc/gecoosac/tls/1.crt
+zwrt/files/etc/gecoosac/tls/1.key
+zwrt/files/etc/init.d/gecoosac
+zwrt/files/etc/uci-defaults/99-gecoosac
+zwrt/files/etc/uci-defaults/luci-gecoosac
+zwrt/files/etc/uci-defaults/luci-i18n-gecoosac-zh-cn
+zwrt/files/lib/upgrade/keep.d/gecoosac
+zwrt/files/lib/upgrade/keep.d/luci-app-gecoosac
+zwrt/files/usr/bin/gecoosac
+zwrt/files/usr/lib/lua/luci/controller/gecoosac.lua
+zwrt/files/usr/lib/lua/luci/i18n/gecoosac.zh-cn.lmo
+zwrt/files/usr/lib/lua/luci/model/cbi/gecoosac.lua
+zwrt/files/usr/lib/lua/luci/view/gecoosac/gecoosac_status.htm
+zwrt/files/usr/share/rpcd/acl.d/luci-app-gecoosac.json
++ test -x zwrt/files/usr/bin/gecoosac
++ test -f zwrt/files/etc/config/gecoosac
++ test -f zwrt/files/etc/init.d/gecoosac
++ test -f zwrt/files/usr/lib/lua/luci/controller/gecoosac.lua
++ du -sh zwrt/files
+16M	zwrt/files
++ echo '=== AC 注入全部完成'
+=== AC 注入全部完成
+## /tmp/geco
+total 5336
+-rw-r--r-- 1 runner runner    7306 Dec 30 11:24 ac.log
+drwxr-xr-x 2 runner runner    4096 Dec 30 11:24 ext-gecoosac
+drwxr-xr-x 2 runner runner    4096 Dec 30 11:24 ext-luci-gecoosac
+-rw-r--r-- 1 runner runner 5434907 Dec 30 11:24 gecoosac.ipk
+-rw-r--r-- 1 runner runner    8547 Dec 30 11:24 luci-gecoosac.ipk
 /tmp/geco/gecoosac.ipk:      gzip compressed data, from Unix, original size modulo 2^32 5478400
 /tmp/geco/luci-gecoosac.ipk: gzip compressed data, from Unix, original size modulo 2^32 20480
-5.3M	/tmp/geco/ext-gecoosac
-5.2M	/tmp/geco/gecoosac.ipk
-12K	/tmp/geco/luci-gecoosac.ipk
-## 各 URL 响应头
--- https://aka.doubaocdn.com/s/frCjVyc3Di
-HTTP/2 302 
-server: Tengine
-content-type: application/json
-content-length: 2
-location: https://p26-flow-sign.byteimg.com/tos-cn-i-ik7evvg4ik/16476d62c0004627b72c12a3d9f4cb33~tplv-a9rns2rl98-image.image?lk3s=8e244e95&rcl=202612300945140793B2682830EFAA4E47&rrcfp=935dee89&x-expires=1799199952&x-signature=pnxGrUGDSKiUGAawOb0JGL5Z%2Frw%3D
-date: Wed, 30 Dec 2026 03:18:09 GMT
-cache-control: public, max-age=604800
-x-tt-logid: 20261230111809730464D56FE4CDC7BF48
-server-timing: inner; dur=11,tt_agw; dur=7
-strict-transport-security: max-age=31536000; includeSubDomains
-x-tt-trace-host: 0146e4abc0f5f0cddc968144bda4852f0b4a969b36d84d92fca379d95ab87c27ef1d64804d5ce51e59f8441dcce93cce13881ea3bf9c890bf4b1e2884b9135c633a8dda1efc2a65e312dc934dd847a77bc1e4574541e3851e7a960de21fe8d2463
-x-tt-trace-tag: id=03;cdn-cache=miss;type=dyn
--- https://aka.doubaocdn.com/s/MDkc6UvsdF
-HTTP/2 302 
-server: Tengine
-content-type: application/json
-content-length: 2
-location: https://p3-flow-sign.byteimg.com/tos-cn-i-ik7evvg4ik/6b7a5a00e97b48e38cb4b2335b17343e~tplv-a9rns2rl98-image.image?lk3s=8e244e95&rcl=20261224164356512ACCC263F8CF8FC4A4&rrcfp=935dee89&x-expires=1798706680&x-signature=B5rGFZaXpBwtcF5JZD3O19e13vE%3D
-date: Wed, 30 Dec 2026 03:18:10 GMT
-cache-control: public, max-age=604800
-x-tt-logid: 202612301118104C53A022326A48B58601
-server-timing: inner; dur=15,tt_agw; dur=5
-strict-transport-security: max-age=31536000; includeSubDomains
-x-tt-trace-host: 0146e4abc0f5f0cddc968144bda4852f0b554c6ded71e5b5f211ecb6279747ae5b470ce4ff240aaf960b60b9567f2138554621e2610bd48ec4db2bfff065b37ef0fe35df80a00bbbc81bfdaad9460499ee8fd1b55b0d6ab9751b83492d646a1ebe
-x-tt-trace-tag: id=03;cdn-cache=miss;type=dyn
--- https://aka.doubaocdn.com/s/PD6aLne7Mg
-HTTP/2 302 
-server: Tengine
-content-type: application/json
-content-length: 2
-location: https://p3-flow-sign.byteimg.com/tos-cn-i-ik7evvg4ik/a7e877ad57514a2fbdfe5dbfaf85adf6~tplv-a9rns2rl98-image.image?lk3s=8e244e95&rcl=202612300945140793B2682830EFAA4E47&rrcfp=935dee89&x-expires=1799199952&x-signature=KmUA6zqaXpwdmJ%2FNPLrG2V06Kyw%3D
-date: Wed, 30 Dec 2026 03:18:10 GMT
-cache-control: public, max-age=604800
-x-tt-logid: 202612301118101332D185813376B98999
-server-timing: inner; dur=16,tt_agw; dur=8
-strict-transport-security: max-age=31536000; includeSubDomains
-x-tt-trace-host: 0146e4abc0f5f0cddc968144bda4852f0b82d9b66ea2e0d9bed4b6e012c730c10c59eeed77bf9333c0e11990185ebf642b8593b36be378bf2e4f6e0cfe141b1d0ce982cdf0de6c98418f2b08d23a959f2c849e5953e3209481c764e0d3c81b72df
-x-tt-trace-tag: id=03;cdn-cache=miss;type=dyn
--- https://aka.doubaocdn.com/s/erbAaD7tb8
-HTTP/2 302 
-server: Tengine
-content-type: application/json
-content-length: 2
-location: https://p9-flow-sign.byteimg.com/tos-cn-i-ik7evvg4ik/016e7018faf14fe8aa609d3dc3165c24~tplv-a9rns2rl98-image.image?lk3s=8e244e95&rcl=20261224164356512ACCC263F8CF8FC4A4&rrcfp=935dee89&x-expires=1798706680&x-signature=tOwCps999vpwYzGLEXu7wXvIBRw%3D
-date: Wed, 30 Dec 2026 03:18:11 GMT
-cache-control: public, max-age=604800
-x-tt-logid: 20261230111811DDF68ED88B37B4B935CF
-server-timing: inner; dur=23,tt_agw; dur=6
-strict-transport-security: max-age=31536000; includeSubDomains
-x-tt-trace-host: 0146e4abc0f5f0cddc968144bda4852f0b90eaf6a2dad3896210d2cf503a7cd83371ab2a9ec82f3e57afbe2e9bdb251cadb9168db9336fe71bb9cb33e9bf73ce67770f53674afce9906a370794988f6edc1b26e1be36ac47d6500e2b3485469157
-x-tt-trace-tag: id=03;cdn-cache=miss;type=dyn
 ## zwrt/files
-find: ‘zwrt/files’: No such file or directory
+zwrt/files/usr/share/rpcd/acl.d/luci-app-gecoosac.json
+zwrt/files/usr/bin/gecoosac
+zwrt/files/usr/lib/lua/luci/view/gecoosac/gecoosac_status.htm
+zwrt/files/usr/lib/lua/luci/controller/gecoosac.lua
+zwrt/files/usr/lib/lua/luci/i18n/gecoosac.zh-cn.lmo
+zwrt/files/usr/lib/lua/luci/model/cbi/gecoosac.lua
+zwrt/files/lib/upgrade/keep.d/luci-app-gecoosac
+zwrt/files/lib/upgrade/keep.d/gecoosac
+zwrt/files/etc/config/gecoosac
+zwrt/files/etc/init.d/gecoosac
+zwrt/files/etc/gecoosac/tls/1.crt
+zwrt/files/etc/gecoosac/tls/1.key
+zwrt/files/etc/uci-defaults/99-gecoosac
+zwrt/files/etc/uci-defaults/luci-gecoosac
+zwrt/files/etc/uci-defaults/luci-i18n-gecoosac-zh-cn
