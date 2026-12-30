@@ -119,8 +119,13 @@ jobs:
 
       - name: 注入集客 AC（gecoosac + LuCI 面板，解包进 rootfs）
         run: |
-          cd "$GITHUB_WORKSPACE"
           mkdir -p /tmp/geco
+          cat > /tmp/ac-inject.sh <<'SCRIPT'
+          set -ex
+          WS="$GITHUB_WORKSPACE"
+          cd "$WS"
+          mkdir -p "$WS/zwrt/files" "$WS/zwrt/files/etc/uci-defaults"
+
           fetch() {
             url="$1"; out="$2"; label="$3"
             echo "-- 尝试 $label: $url"
@@ -130,35 +135,36 @@ jobs:
                 echo "OK $label $(stat -c%s "$out") bytes"
                 return 0
               fi
-              echo "WARN $label 内容不是有效 gz-tar（可能是错误页）"
+              echo "WARN $label 内容不是有效 gz-tar（可能是错误页）"; rm -f "$out"
             fi
             return 1
           }
+
           ok=0
-          for u in "$GECO_AC_IPK" "$GECO_AC_IPK_ALT"; do
-            if fetch "$u" /tmp/geco/gecoosac.ipk gecoosac; then ok=1; break; fi
-          done
-          [ "$ok" = "1" ] || { echo "::error::gecoosac.ipk 所有源下载失败"; exit 1; }
+          for u in "$GECO_AC_IPK" "$GECO_AC_IPK_ALT"; do fetch "$u" /tmp/geco/gecoosac.ipk gecoosac && { ok=1; break; }; done
+          [ "$ok" = "1" ] || { echo "ERROR gecoosac.ipk 所有源下载失败"; exit 11; }
           ok=0
-          for u in "$GECO_LUCI_IPK" "$GECO_LUCI_IPK_ALT"; do
-            if fetch "$u" /tmp/geco/luci-gecoosac.ipk luci-gecoosac; then ok=1; break; fi
-          done
-          [ "$ok" = "1" ] || { echo "::error::luci-gecoosac.ipk 所有源下载失败"; exit 1; }
+          for u in "$GECO_LUCI_IPK" "$GECO_LUCI_IPK_ALT"; do fetch "$u" /tmp/geco/luci-gecoosac.ipk luci-gecoosac && { ok=1; break; }; done
+          [ "$ok" = "1" ] || { echo "ERROR luci-gecoosac.ipk 所有源下载失败"; exit 12; }
           ls -l /tmp/geco
+
           for pkg in gecoosac luci-gecoosac; do
             d="/tmp/geco/ext-$pkg"
             rm -rf "$d"; mkdir -p "$d"
-            pushd "$d" >/dev/null
-            if ! tar -xzf "/tmp/geco/$pkg.ipk" 2>/dev/null; then
-              echo "外层非 gz-tar，按 ar 解包"
-              ar x "/tmp/geco/$pkg.ipk"
-            fi
-            ls -l
-            if [ -f data.tar.gz ]; then c=data.tar.gz; elif [ -f data.tar.xz ]; then c=data.tar.xz; else echo "::error::$pkg 缺少 data.tar"; exit 1; fi
-            tar -xf "$c" -C "$GITHUB_WORKSPACE/zwrt/files"
-            popd >/dev/null
+            echo "=== 处理 $pkg"
+            cd "$d"
+            tar -xzf "/tmp/geco/$pkg.ipk" || { echo "ERROR $pkg 外层解包失败"; exit 20; }
+            ls -l "$d"
+            c=""
+            [ -f data.tar.gz ] && c=data.tar.gz
+            [ -z "$c" ] && [ -f data.tar.xz ] && c=data.tar.xz
+            [ -n "$c" ] || { echo "ERROR $pkg 缺少 data.tar"; exit 21; }
+            echo "=== 解包 $pkg/$c -> $WS/zwrt/files"
+            tar -xvf "$d/$c" -C "$WS/zwrt/files" || { echo "ERROR $pkg data 解包失败"; exit 22; }
+            echo "=== $pkg 完成"
           done
-          mkdir -p zwrt/files/etc/uci-defaults
+
+          cd "$WS"
           cat > zwrt/files/etc/uci-defaults/99-gecoosac <<'EOF'
           #!/bin/sh
           # 集客 AC：注册开机自启（服务本身仍由 /etc/config/gecoosac 的 enabled 控制，出厂 0=不启动）
@@ -169,12 +175,17 @@ jobs:
           EOF
           chmod 755 zwrt/files/etc/uci-defaults/99-gecoosac
           echo "--- 注入清单 ---"
-          find zwrt/files -type f | sort | head -40
-          test -x zwrt/files/usr/bin/gecoosac || { echo "::error::gecoosac 二进制缺失"; exit 1; }
-          test -f zwrt/files/etc/config/gecoosac || { echo "::error::gecoosac 配置缺失"; exit 1; }
-          test -f zwrt/files/etc/init.d/gecoosac || { echo "::error::gecoosac init 缺失"; exit 1; }
-          test -f zwrt/files/usr/lib/lua/luci/controller/gecoosac.lua || { echo "::error::LuCI 控制器缺失"; exit 1; }
+          find zwrt/files -type f | sort
+          test -x zwrt/files/usr/bin/gecoosac || { echo "ERROR gecoosac 二进制缺失"; exit 31; }
+          test -f zwrt/files/etc/config/gecoosac || { echo "ERROR gecoosac 配置缺失"; exit 32; }
+          test -f zwrt/files/etc/init.d/gecoosac || { echo "ERROR gecoosac init 缺失"; exit 33; }
+          test -f zwrt/files/usr/lib/lua/luci/controller/gecoosac.lua || { echo "ERROR LuCI 控制器缺失"; exit 34; }
           du -sh zwrt/files
+          echo "=== AC 注入全部完成"
+          SCRIPT
+          bash /tmp/ac-inject.sh > /tmp/geco/ac.log 2>&1; rc=$?
+          tail -150 /tmp/geco/ac.log
+          exit $rc
 
       - name: 诊断回写（无论成败都写 diag.txt 到仓库）
         if: always()
@@ -183,17 +194,13 @@ jobs:
           cd "$GITHUB_WORKSPACE"
           {
             echo "# run #${{ github.run_number }} diag"
+            echo "## AC 注入日志尾部"
+            tail -200 /tmp/geco/ac.log 2>&1 || true
             echo "## /tmp/geco"
             ls -l /tmp/geco 2>&1 || true
-            file /tmp/geco/* 2>&1 || true
-            du -sh /tmp/geco/* 2>&1 || true
-            echo "## 各 URL 响应头"
-            for u in "$GECO_AC_IPK" "$GECO_AC_IPK_ALT" "$GECO_LUCI_IPK" "$GECO_LUCI_IPK_ALT"; do
-              echo "-- $u"
-              curl -sS -o /dev/null -D - -A "Mozilla/5.0" --max-time 40 "$u" 2>&1 | head -12 || true
-            done
+            file /tmp/geco/*.ipk 2>&1 || true
             echo "## zwrt/files"
-            find zwrt/files -type f 2>&1 | head -40 || true
+            find zwrt/files -type f 2>&1 || true
           } > diag.txt 2>&1
           cat diag.txt
           git config user.name "actions-bot"
