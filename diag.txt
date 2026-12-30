@@ -1,0 +1,67 @@
+# run #18 diag
+## /tmp/geco
+total 5324
+drwxr-xr-x 2 runner runner    4096 Dec 30 11:18 ext-gecoosac
+-rw-r--r-- 1 runner runner 5434907 Dec 30 11:18 gecoosac.ipk
+-rw-r--r-- 1 runner runner    8547 Dec 30 11:18 luci-gecoosac.ipk
+/tmp/geco/ext-gecoosac:      directory
+/tmp/geco/gecoosac.ipk:      gzip compressed data, from Unix, original size modulo 2^32 5478400
+/tmp/geco/luci-gecoosac.ipk: gzip compressed data, from Unix, original size modulo 2^32 20480
+5.3M	/tmp/geco/ext-gecoosac
+5.2M	/tmp/geco/gecoosac.ipk
+12K	/tmp/geco/luci-gecoosac.ipk
+## 各 URL 响应头
+-- https://aka.doubaocdn.com/s/frCjVyc3Di
+HTTP/2 302 
+server: Tengine
+content-type: application/json
+content-length: 2
+location: https://p26-flow-sign.byteimg.com/tos-cn-i-ik7evvg4ik/16476d62c0004627b72c12a3d9f4cb33~tplv-a9rns2rl98-image.image?lk3s=8e244e95&rcl=202612300945140793B2682830EFAA4E47&rrcfp=935dee89&x-expires=1799199952&x-signature=pnxGrUGDSKiUGAawOb0JGL5Z%2Frw%3D
+date: Wed, 30 Dec 2026 03:18:09 GMT
+cache-control: public, max-age=604800
+x-tt-logid: 20261230111809730464D56FE4CDC7BF48
+server-timing: inner; dur=11,tt_agw; dur=7
+strict-transport-security: max-age=31536000; includeSubDomains
+x-tt-trace-host: 0146e4abc0f5f0cddc968144bda4852f0b4a969b36d84d92fca379d95ab87c27ef1d64804d5ce51e59f8441dcce93cce13881ea3bf9c890bf4b1e2884b9135c633a8dda1efc2a65e312dc934dd847a77bc1e4574541e3851e7a960de21fe8d2463
+x-tt-trace-tag: id=03;cdn-cache=miss;type=dyn
+-- https://aka.doubaocdn.com/s/MDkc6UvsdF
+HTTP/2 302 
+server: Tengine
+content-type: application/json
+content-length: 2
+location: https://p3-flow-sign.byteimg.com/tos-cn-i-ik7evvg4ik/6b7a5a00e97b48e38cb4b2335b17343e~tplv-a9rns2rl98-image.image?lk3s=8e244e95&rcl=20261224164356512ACCC263F8CF8FC4A4&rrcfp=935dee89&x-expires=1798706680&x-signature=B5rGFZaXpBwtcF5JZD3O19e13vE%3D
+date: Wed, 30 Dec 2026 03:18:10 GMT
+cache-control: public, max-age=604800
+x-tt-logid: 202612301118104C53A022326A48B58601
+server-timing: inner; dur=15,tt_agw; dur=5
+strict-transport-security: max-age=31536000; includeSubDomains
+x-tt-trace-host: 0146e4abc0f5f0cddc968144bda4852f0b554c6ded71e5b5f211ecb6279747ae5b470ce4ff240aaf960b60b9567f2138554621e2610bd48ec4db2bfff065b37ef0fe35df80a00bbbc81bfdaad9460499ee8fd1b55b0d6ab9751b83492d646a1ebe
+x-tt-trace-tag: id=03;cdn-cache=miss;type=dyn
+-- https://aka.doubaocdn.com/s/PD6aLne7Mg
+HTTP/2 302 
+server: Tengine
+content-type: application/json
+content-length: 2
+location: https://p3-flow-sign.byteimg.com/tos-cn-i-ik7evvg4ik/a7e877ad57514a2fbdfe5dbfaf85adf6~tplv-a9rns2rl98-image.image?lk3s=8e244e95&rcl=202612300945140793B2682830EFAA4E47&rrcfp=935dee89&x-expires=1799199952&x-signature=KmUA6zqaXpwdmJ%2FNPLrG2V06Kyw%3D
+date: Wed, 30 Dec 2026 03:18:10 GMT
+cache-control: public, max-age=604800
+x-tt-logid: 202612301118101332D185813376B98999
+server-timing: inner; dur=16,tt_agw; dur=8
+strict-transport-security: max-age=31536000; includeSubDomains
+x-tt-trace-host: 0146e4abc0f5f0cddc968144bda4852f0b82d9b66ea2e0d9bed4b6e012c730c10c59eeed77bf9333c0e11990185ebf642b8593b36be378bf2e4f6e0cfe141b1d0ce982cdf0de6c98418f2b08d23a959f2c849e5953e3209481c764e0d3c81b72df
+x-tt-trace-tag: id=03;cdn-cache=miss;type=dyn
+-- https://aka.doubaocdn.com/s/erbAaD7tb8
+HTTP/2 302 
+server: Tengine
+content-type: application/json
+content-length: 2
+location: https://p9-flow-sign.byteimg.com/tos-cn-i-ik7evvg4ik/016e7018faf14fe8aa609d3dc3165c24~tplv-a9rns2rl98-image.image?lk3s=8e244e95&rcl=20261224164356512ACCC263F8CF8FC4A4&rrcfp=935dee89&x-expires=1798706680&x-signature=tOwCps999vpwYzGLEXu7wXvIBRw%3D
+date: Wed, 30 Dec 2026 03:18:11 GMT
+cache-control: public, max-age=604800
+x-tt-logid: 20261230111811DDF68ED88B37B4B935CF
+server-timing: inner; dur=23,tt_agw; dur=6
+strict-transport-security: max-age=31536000; includeSubDomains
+x-tt-trace-host: 0146e4abc0f5f0cddc968144bda4852f0b90eaf6a2dad3896210d2cf503a7cd83371ab2a9ec82f3e57afbe2e9bdb251cadb9168db9336fe71bb9cb33e9bf73ce67770f53674afce9906a370794988f6edc1b26e1be36ac47d6500e2b3485469157
+x-tt-trace-tag: id=03;cdn-cache=miss;type=dyn
+## zwrt/files
+find: ‘zwrt/files’: No such file or directory
