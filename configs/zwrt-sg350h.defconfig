@@ -1,5 +1,5 @@
 # ZWRT / STAR SG350H 种子配置
-# 底座：0202a35（2026-12-29 上游最新，含 zmesh 组网/回程修复、IPTV bridge 端口修复、Prism SOCKS5 修复、Lumen 加固）
+# 底座：cd3c1af（2026-12-31 上游最新，含 ZX279133 OC 通知器修复、纯 nftables 化、NPU TUN 并入内核补丁）
 # 功能：ZMesh（刚需）+ Prism + Lumen + ZTE IPTV + Tailscale（中文）+ Lucky + NPU/CCI 超频 + 集客 AC（解包注入 files/）
 # 网络：全部设备默认（LAN 192.168.1.1，不预建 wan/wan6）
 
@@ -18,7 +18,7 @@ CONFIG_ZMESH_ENABLE_DLOPEN=y
 
 # ---- Prism（策略路由 + NPU 桥接）----
 CONFIG_PACKAGE_luci-app-prism=y
-CONFIG_PACKAGE_kmod-npu-tun=y
+# 注：kmod-npu-tun 包已在上游移除，NPU TUN 直通改为内核补丁 286-net-tun-npu-direct-fastpath；Prism 依赖已改为 kmod-tun
 CONFIG_PACKAGE_kmod-nft-core=y
 CONFIG_PACKAGE_kmod-nft-tproxy=y
 CONFIG_PACKAGE_kmod-nft-socket=y
