@@ -1,7 +1,7 @@
 name: Build ZWRT - STAR SG350H (stock)
 
 # 目标：STAR SG350H（ZTE ZX279133，zxboot-ubi 单 FIT 槽 + 211 MiB 共享 UBI）
-# 底座：0202a35（2026-12-29 上游最新）
+# 底座：cd3c1af（2026-12-31 上游最新，含 ZX279133 OC 通知器修复）
 # 内容：ZMesh（刚需）+ Prism + Lumen + ZTE IPTV + Tailscale（中文）+ Lucky + 超频面板 + 集客 AC
 # 网络：全部设备默认
 # 命名：界面 ZWRT R<yy.mm.dd>，文件 ZWRT-R<yy.mm.dd>_SG350H-squashfs-sysupgrade.bin
@@ -13,9 +13,9 @@ on:
         required: true
         default: fxfall/ZWRT
       zwrt_ref:
-        description: "分支 / tag / commit（默认 0202a35；回退 c5764c3 / 2160be0 / 693c4db / 44bd6145）"
+        description: "分支 / tag / commit（默认 cd3c1af；回退 0202a35 / c5764c3 / 2160be0 / 693c4db）"
         required: true
-        default: 0202a35d5051ee2ded629551ddfcebefeb9e7df8
+        default: cd3c1afae15d73504d48dd19ca2ae8ddf6ff5c13
       jobs:
         description: "编译并发数（标准 runner 建议 4）"
         required: true
@@ -30,7 +30,7 @@ on:
 env:
   TZ: Asia/Shanghai
   ZWRT_REPO: ${{ inputs.zwrt_repo || 'fxfall/ZWRT' }}
-  ZWRT_REF: ${{ inputs.zwrt_ref || '0202a35d5051ee2ded629551ddfcebefeb9e7df8' }}
+  ZWRT_REF: ${{ inputs.zwrt_ref || 'cd3c1afae15d73504d48dd19ca2ae8ddf6ff5c13' }}
   JOBS: ${{ inputs.jobs || '4' }}
   TAILSCALE_LUCI_REPO: https://github.com/Tokisaki-Galaxy/luci-app-tailscale-community
   LUCKY_REPO: https://github.com/gdy666/luci-app-lucky
@@ -305,7 +305,7 @@ jobs:
             echo "ZWRT $ZWRT_REF @ $ZWRT_SHA"
             echo "固件版本：ZWRT $ZWRT_VER"
             echo ""
-            echo "> 预发布：底座 0202a35（2026-12-29 上游最新），未实机验证。"
+            echo "> 预发布：底座 cd3c1af（2026-12-31 上游最新），未实机验证。"
             echo ""
             echo "设备：STAR SG350H（ZTE ZX279133）"
             echo "构建：GitHub Actions run #${{ github.run_number }}，$(date -u +%Y-%m-%dT%H:%M:%SZ)"
@@ -316,6 +316,8 @@ jobs:
             echo "- Prism 2.0.0：含 2f0b80b SOCKS5 认证修复、a60560f offload/SEC 开关"
             echo "- Lumen 1.2.1：含 bb342d4/e9bbe2b/3db1af5 空指针与 DNS 查询错误加固"
             echo "- ZTE IPTV：含 0202a35 set_bridge_ports() 保留非候选桥端口（pon）修复"
+            echo "- NPU 超频：含 cd3c1af 修复 ZX279133 OC 通知器、ZX279132 PLCR 按 pon_core/2 标定"
+            echo "- LuCI：feeds 升级到 3726c9b3e0（客户端总连接数限制 UI）"
             echo "- Tailscale：中文面板（zh_Hans 已补 tailscale.po）"
             echo "- Lucky（arm64 预编译）"
             echo "- NPU/CCI/NPPT 超频：Web 系统 - ZTE OC，20s 确认否则自动回滚"
