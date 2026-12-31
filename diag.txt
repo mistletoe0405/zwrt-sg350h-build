@@ -1,4 +1,4 @@
-# run #20 diag
+# run #22 diag
 ## AC 注入日志尾部
 + WS=/home/runner/work/zwrt-sg350h-build/zwrt-sg350h-build
 + cd /home/runner/work/zwrt-sg350h-build/zwrt-sg350h-build
@@ -14,34 +14,8 @@
 + curl -fSL --retry 3 --retry-delay 2 -A 'Mozilla/5.0 (X11; Linux x86_64)' --connect-timeout 20 --max-time 300 -o /tmp/geco/gecoosac.ipk https://aka.doubaocdn.com/s/frCjVyc3Di
   % Total    % Received % Xferd  Average Speed   Time    Time     Time  Current
                                  Dload  Upload   Total   Spent    Left  Speed
-  0     0    0     0    0     0      0      0 --:--:-- --:--:-- --:--:--     0  0     0    0     0    0     0      0      0 --:--:-- --:--:-- --:--:--     0100     2  100     2    0     0      1      0  0:00:02  0:00:01  0:00:01     1
-  0     0    0     0    0     0      0      0 --:--:--  0:00:01 --:--:--     0  0     0    0     0    0     0      0      0 --:--:--  0:00:02 --:--:--     0  0     0    0     0    0     0      0      0 --:--:--  0:00:03 --:--:--     0  0     0    0     0    0     0      0      0 --:--:--  0:00:04 --:--:--     0  0     0    0     0    0     0      0      0 --:--:--  0:00:05 --:--:--     0  0     0    0     0    0     0      0      0 --:--:--  0:00:06 --:--:--     0  0     0    0     0    0     0      0      0 --:--:--  0:00:07 --:--:--     0  0     0    0     0    0     0      0      0 --:--:--  0:00:08 --:--:--     0  0     0    0     0    0     0      0      0 --:--:--  0:00:09 --:--:--     0  0     0    0     0    0     0      0      0 --:--:--  0:00:10 --:--:--     0  0     0    0     0    0     0      0      0 --:--:--  0:00:11 --:--:--     0  0     0    0     0    0     0      0      0 --:--:--  0:00:13 --:--:--     0  0     0    0     0    0     0      0      0 --:--:--  0:00:14 --:--:--     0  0     0    0     0    0     0      0      0 --:--:--  0:00:15 --:--:--     0  0     0    0     0    0     0      0      0 --:--:--  0:00:16 --:--:--     0  0     0    0     0    0     0      0      0 --:--:--  0:00:16 --:--:--     0  0     0    0     0    0     0      0      0 --:--:--  0:00:17 --:--:--     0  0     0    0     0    0     0      0      0 --:--:--  0:00:18 --:--:--     0  0     0    0     0    0     0      0      0 --:--:--  0:00:20 --:--:--     0  0     0    0     0    0     0      0      0 --:--:--  0:00:20 --:--:--     0  0     0    0     0    0     0      0      0 --:--:--  0:00:21 --:--:--     0
-curl: (28) Connection timeout after 20001 ms
-Warning: Problem : timeout. Will retry in 2 seconds. 3 retries left.
-  0     0    0     0    0     0      0      0 --:--:-- --:--:-- --:--:--     0100     2  100     2    0     0      6      0 --:--:-- --:--:-- --:--:--     6100     2  100     2    0     0      6      0 --:--:-- --:--:-- --:--:--     6
-  0     0    0     0    0     0      0      0 --:--:--  0:00:01 --:--:--     0  0     0    0     0    0     0      0      0 --:--:--  0:00:02 --:--:--     0  0     0    0     0    0     0      0      0 --:--:--  0:00:03 --:--:--     0  0     0    0     0    0     0      0      0 --:--:--  0:00:04 --:--:--     0  0     0    0     0    0     0      0      0 --:--:--  0:00:05 --:--:--     0  0     0    0     0    0     0      0      0 --:--:--  0:00:06 --:--:--     0  0     0    0     0    0     0      0      0 --:--:--  0:00:07 --:--:--     0  0     0    0     0    0     0      0      0 --:--:--  0:00:08 --:--:--     0  0     0    0     0    0     0      0      0 --:--:--  0:00:09 --:--:--     0  0     0    0     0    0     0      0      0 --:--:--  0:00:10 --:--:--     0  0     0    0     0    0     0      0      0 --:--:--  0:00:11 --:--:--     0  0     0    0     0    0     0      0      0 --:--:--  0:00:12 --:--:--     0  0     0    0     0    0     0      0      0 --:--:--  0:00:13 --:--:--     0  0     0    0     0    0     0      0      0 --:--:--  0:00:14 --:--:--     0  0     0    0     0    0     0      0      0 --:--:--  0:00:15 --:--:--     0  0     0    0     0    0     0      0      0 --:--:--  0:00:16 --:--:--     0  0     0    0     0    0     0      0      0 --:--:--  0:00:17 --:--:--     0  0     0    0     0    0     0      0      0 --:--:--  0:00:18 --:--:--     0  0     0    0     0    0     0      0      0 --:--:--  0:00:19 --:--:--     0  0     0    0     0    0     0      0      0 --:--:--  0:00:20 --:--:--     0
-curl: (28) Connection timeout after 20001 ms
-Warning: Problem : timeout. Will retry in 2 seconds. 2 retries left.
-  0     0    0     0    0     0      0      0 --:--:-- --:--:-- --:--:--     0100     2  100     2    0     0      6      0 --:--:-- --:--:-- --:--:--     6
-  0     0    0     0    0     0      0      0 --:--:--  0:00:01 --:--:--     0  0     0    0     0    0     0      0      0 --:--:--  0:00:02 --:--:--     0  0     0    0     0    0     0      0      0 --:--:--  0:00:03 --:--:--     0  0     0    0     0    0     0      0      0 --:--:--  0:00:04 --:--:--     0  0     0    0     0    0     0      0      0 --:--:--  0:00:05 --:--:--     0  0     0    0     0    0     0      0      0 --:--:--  0:00:06 --:--:--     0  0     0    0     0    0     0      0      0 --:--:--  0:00:07 --:--:--     0  0     0    0     0    0     0      0      0 --:--:--  0:00:08 --:--:--     0  0     0    0     0    0     0      0      0 --:--:--  0:00:09 --:--:--     0  0     0    0     0    0     0      0      0 --:--:--  0:00:10 --:--:--     0  0     0    0     0    0     0      0      0 --:--:--  0:00:11 --:--:--     0  0     0    0     0    0     0      0      0 --:--:--  0:00:12 --:--:--     0  0     0    0     0    0     0      0      0 --:--:--  0:00:13 --:--:--     0  0     0    0     0    0     0      0      0 --:--:--  0:00:14 --:--:--     0  0     0    0     0    0     0      0      0 --:--:--  0:00:15 --:--:--     0  0     0    0     0    0     0      0      0 --:--:--  0:00:16 --:--:--     0  0     0    0     0    0     0      0      0 --:--:--  0:00:17 --:--:--     0  0     0    0     0    0     0      0      0 --:--:--  0:00:17 --:--:--     0  0     0    0     0    0     0      0      0 --:--:--  0:00:18 --:--:--     0  0     0    0     0    0     0      0      0 --:--:--  0:00:19 --:--:--     0  0     0    0     0    0     0      0      0 --:--:--  0:00:20 --:--:--     0
-curl: (28) Connection timeout after 20001 ms
-Warning: Problem : timeout. Will retry in 2 seconds. 1 retries left.
-  0     0    0     0    0     0      0      0 --:--:-- --:--:-- --:--:--     0100     2  100     2    0     0      7      0 --:--:-- --:--:-- --:--:--     7
-  0     0    0     0    0     0      0      0 --:--:-- --:--:-- --:--:--     0  0     0    0     0    0     0      0      0 --:--:--  0:00:01 --:--:--     0  0     0    0     0    0     0      0      0 --:--:--  0:00:03 --:--:--     0  0     0    0     0    0     0      0      0 --:--:--  0:00:04 --:--:--     0  0     0    0     0    0     0      0      0 --:--:--  0:00:05 --:--:--     0  0     0    0     0    0     0      0      0 --:--:--  0:00:06 --:--:--     0  0     0    0     0    0     0      0      0 --:--:--  0:00:07 --:--:--     0  0     0    0     0    0     0      0      0 --:--:--  0:00:08 --:--:--     0  0     0    0     0    0     0      0      0 --:--:--  0:00:09 --:--:--     0  0     0    0     0    0     0      0      0 --:--:--  0:00:10 --:--:--     0  0     0    0     0    0     0      0      0 --:--:--  0:00:11 --:--:--     0  0     0    0     0    0     0      0      0 --:--:--  0:00:12 --:--:--     0  0     0    0     0    0     0      0      0 --:--:--  0:00:13 --:--:--     0  0     0    0     0    0     0      0      0 --:--:--  0:00:14 --:--:--     0  0     0    0     0    0     0      0      0 --:--:--  0:00:15 --:--:--     0  0     0    0     0    0     0      0      0 --:--:--  0:00:15 --:--:--     0  0     0    0     0    0     0      0      0 --:--:--  0:00:16 --:--:--     0  0     0    0     0    0     0      0      0 --:--:--  0:00:17 --:--:--     0  0     0    0     0    0     0      0      0 --:--:--  0:00:18 --:--:--     0  0     0    0     0    0     0      0      0 --:--:--  0:00:19 --:--:--     0  0     0    0     0    0     0      0      0 --:--:--  0:00:20 --:--:--     0
-curl: (28) Connection timeout after 20000 ms
-+ return 1
-+ for u in "$GECO_AC_IPK" "$GECO_AC_IPK_ALT"
-+ fetch https://aka.doubaocdn.com/s/MDkc6UvsdF /tmp/geco/gecoosac.ipk gecoosac
-+ url=https://aka.doubaocdn.com/s/MDkc6UvsdF
-+ out=/tmp/geco/gecoosac.ipk
-+ label=gecoosac
-+ echo '-- 尝试 gecoosac: https://aka.doubaocdn.com/s/MDkc6UvsdF'
--- 尝试 gecoosac: https://aka.doubaocdn.com/s/MDkc6UvsdF
-+ curl -fSL --retry 3 --retry-delay 2 -A 'Mozilla/5.0 (X11; Linux x86_64)' --connect-timeout 20 --max-time 300 -o /tmp/geco/gecoosac.ipk https://aka.doubaocdn.com/s/MDkc6UvsdF
-  % Total    % Received % Xferd  Average Speed   Time    Time     Time  Current
-                                 Dload  Upload   Total   Spent    Left  Speed
-  0     0    0     0    0     0      0      0 --:--:-- --:--:-- --:--:--     0  0     0    0     0    0     0      0      0 --:--:-- --:--:-- --:--:--     0100     2  100     2    0     0      1      0  0:00:02  0:00:01  0:00:01     1
-  0     0    0     0    0     0      0      0 --:--:--  0:00:01 --:--:--     0100 5307k  100 5307k    0     0  3115k      0  0:00:01  0:00:01 --:--:-- 10.4M
+  0     0    0     0    0     0      0      0 --:--:-- --:--:-- --:--:--     0  0     0    0     0    0     0      0      0 --:--:-- --:--:-- --:--:--     0100     2  100     2    0     0      2      0  0:00:01 --:--:--  0:00:01     2
+  0     0    0     0    0     0      0      0 --:--:--  0:00:01 --:--:--     0  0     0    0     0    0     0      0      0 --:--:--  0:00:02 --:--:--     0  3 5307k    3  206k    0     0  57686      0  0:01:34  0:00:03  0:01:31  114k 43 5307k   43 2334k    0     0   501k      0  0:00:10  0:00:04  0:00:06  836k100 5307k  100 5307k    0     0   959k      0  0:00:05  0:00:05 --:--:-- 1447k
 + tar -tzf /tmp/geco/gecoosac.ipk
 ++ stat -c%s /tmp/geco/gecoosac.ipk
 + echo 'OK gecoosac 5434907 bytes'
@@ -61,8 +35,8 @@ OK gecoosac 5434907 bytes
 + curl -fSL --retry 3 --retry-delay 2 -A 'Mozilla/5.0 (X11; Linux x86_64)' --connect-timeout 20 --max-time 300 -o /tmp/geco/luci-gecoosac.ipk https://aka.doubaocdn.com/s/PD6aLne7Mg
   % Total    % Received % Xferd  Average Speed   Time    Time     Time  Current
                                  Dload  Upload   Total   Spent    Left  Speed
-  0     0    0     0    0     0      0      0 --:--:-- --:--:-- --:--:--     0100     2  100     2    0     0      5      0 --:--:-- --:--:-- --:--:--     5
-100  8547  100  8547    0     0  20464      0 --:--:-- --:--:-- --:--:-- 20464
+  0     0    0     0    0     0      0      0 --:--:-- --:--:-- --:--:--     0  0     0    0     0    0     0      0      0 --:--:-- --:--:-- --:--:--     0100     2  100     2    0     0      5      0 --:--:-- --:--:-- --:--:--     5
+100  8547  100  8547    0     0  11153      0 --:--:-- --:--:-- --:--:-- 11153
 + tar -tzf /tmp/geco/luci-gecoosac.ipk
 ++ stat -c%s /tmp/geco/luci-gecoosac.ipk
 + echo 'OK luci-gecoosac 8547 bytes'
@@ -72,10 +46,10 @@ OK luci-gecoosac 8547 bytes
 + break
 + '[' 1 = 1 ']'
 + ls -l /tmp/geco
-total 5332
--rw-r--r-- 1 runner runner   11124 Dec 31 10:59 ac.log
--rw-r--r-- 1 runner runner 5434907 Dec 31 10:59 gecoosac.ipk
--rw-r--r-- 1 runner runner    8547 Dec 31 10:59 luci-gecoosac.ipk
+total 5324
+-rw-r--r-- 1 runner runner    3011 Dec 31 11:06 ac.log
+-rw-r--r-- 1 runner runner 5434907 Dec 31 11:06 gecoosac.ipk
+-rw-r--r-- 1 runner runner    8547 Dec 31 11:06 luci-gecoosac.ipk
 + for pkg in gecoosac luci-gecoosac
 + d=/tmp/geco/ext-gecoosac
 + rm -rf /tmp/geco/ext-gecoosac
@@ -196,27 +170,27 @@ zwrt/files/usr/share/rpcd/acl.d/luci-app-gecoosac.json
 + echo '=== AC 注入全部完成'
 === AC 注入全部完成
 ## /tmp/geco
-total 5344
--rw-r--r-- 1 runner runner   15340 Dec 31 10:59 ac.log
-drwxr-xr-x 2 runner runner    4096 Dec 31 10:59 ext-gecoosac
-drwxr-xr-x 2 runner runner    4096 Dec 31 10:59 ext-luci-gecoosac
--rw-r--r-- 1 runner runner 5434907 Dec 31 10:59 gecoosac.ipk
--rw-r--r-- 1 runner runner    8547 Dec 31 10:59 luci-gecoosac.ipk
+total 5336
+-rw-r--r-- 1 runner runner    7227 Dec 31 11:06 ac.log
+drwxr-xr-x 2 runner runner    4096 Dec 31 11:06 ext-gecoosac
+drwxr-xr-x 2 runner runner    4096 Dec 31 11:06 ext-luci-gecoosac
+-rw-r--r-- 1 runner runner 5434907 Dec 31 11:06 gecoosac.ipk
+-rw-r--r-- 1 runner runner    8547 Dec 31 11:06 luci-gecoosac.ipk
 /tmp/geco/gecoosac.ipk:      gzip compressed data, from Unix, original size modulo 2^32 5478400
 /tmp/geco/luci-gecoosac.ipk: gzip compressed data, from Unix, original size modulo 2^32 20480
 ## zwrt/files
 zwrt/files/usr/share/rpcd/acl.d/luci-app-gecoosac.json
 zwrt/files/usr/bin/gecoosac
-zwrt/files/usr/lib/lua/luci/view/gecoosac/gecoosac_status.htm
-zwrt/files/usr/lib/lua/luci/controller/gecoosac.lua
 zwrt/files/usr/lib/lua/luci/i18n/gecoosac.zh-cn.lmo
 zwrt/files/usr/lib/lua/luci/model/cbi/gecoosac.lua
-zwrt/files/lib/upgrade/keep.d/luci-app-gecoosac
-zwrt/files/lib/upgrade/keep.d/gecoosac
-zwrt/files/etc/config/gecoosac
+zwrt/files/usr/lib/lua/luci/view/gecoosac/gecoosac_status.htm
+zwrt/files/usr/lib/lua/luci/controller/gecoosac.lua
 zwrt/files/etc/init.d/gecoosac
-zwrt/files/etc/gecoosac/tls/1.crt
+zwrt/files/etc/config/gecoosac
 zwrt/files/etc/gecoosac/tls/1.key
+zwrt/files/etc/gecoosac/tls/1.crt
 zwrt/files/etc/uci-defaults/99-gecoosac
 zwrt/files/etc/uci-defaults/luci-gecoosac
 zwrt/files/etc/uci-defaults/luci-i18n-gecoosac-zh-cn
+zwrt/files/lib/upgrade/keep.d/gecoosac
+zwrt/files/lib/upgrade/keep.d/luci-app-gecoosac
