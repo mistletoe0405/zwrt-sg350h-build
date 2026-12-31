@@ -222,7 +222,7 @@ jobs:
           for s in CONFIG_PACKAGE_zmeshd CONFIG_PACKAGE_zmeshd-ir CONFIG_PACKAGE_zmesh-ctl \
                    CONFIG_PACKAGE_luci-app-zmesh CONFIG_PACKAGE_luci-i18n-zmesh-zh-cn \
                    CONFIG_ZMESH_BUILD_FULL CONFIG_ZMESH_ENABLE_DLOPEN \
-                   CONFIG_PACKAGE_luci-app-prism CONFIG_PACKAGE_kmod-npu-tun \
+                   CONFIG_PACKAGE_luci-app-prism \
                    CONFIG_PACKAGE_kmod-nft-tproxy CONFIG_PACKAGE_kmod-nft-socket \
                    CONFIG_PACKAGE_luci-app-lumen \
                    CONFIG_PACKAGE_tailscale CONFIG_PACKAGE_luci-app-tailscale-community \
@@ -236,7 +236,7 @@ jobs:
           for s in CONFIG_PACKAGE_zmeshd CONFIG_PACKAGE_zmeshd-ir CONFIG_PACKAGE_zmesh-ctl \
                    CONFIG_PACKAGE_luci-app-zmesh CONFIG_PACKAGE_luci-i18n-zmesh-zh-cn \
                    CONFIG_ZMESH_BUILD_FULL CONFIG_ZMESH_ENABLE_DLOPEN \
-                   CONFIG_PACKAGE_luci-app-prism CONFIG_PACKAGE_kmod-npu-tun \
+                   CONFIG_PACKAGE_luci-app-prism \
                    CONFIG_PACKAGE_kmod-nft-tproxy CONFIG_PACKAGE_kmod-nft-socket \
                    CONFIG_PACKAGE_luci-app-lumen \
                    CONFIG_PACKAGE_tailscale CONFIG_PACKAGE_luci-app-tailscale-community \
@@ -313,11 +313,12 @@ jobs:
             echo "## 本版包含"
             echo ""
             echo "- ZMesh（刚需）：含上游 f6c6666 修复（split-band 5G key、重复 AC VAP、无线回程、开机 5G AP 重载、已纳管节点恢复）与 f83f103 黑名单客户端隔离"
-            echo "- Prism 2.0.0：含 2f0b80b SOCKS5 认证修复、a60560f offload/SEC 开关"
+            echo "- Prism 2.0.0：含 2f0b80b SOCKS5 认证修复、a60560f offload/SEC 开关；本版起依赖 kmod-tun（kmod-npu-tun 已并入内核补丁 286）"
             echo "- Lumen 1.2.1：含 bb342d4/e9bbe2b/3db1af5 空指针与 DNS 查询错误加固"
             echo "- ZTE IPTV：含 0202a35 set_bridge_ports() 保留非候选桥端口（pon）修复"
             echo "- NPU 超频：含 cd3c1af 修复 ZX279133 OC 通知器、ZX279132 PLCR 按 pon_core/2 标定"
             echo "- LuCI：feeds 升级到 3726c9b3e0（客户端总连接数限制 UI）"
+            echo "- 网络栈：上游 54eeb5f 起彻底纯 nftables（内核关闭 NETFILTER_XTABLES / IP_NF_IPTABLES）"
             echo "- Tailscale：中文面板（zh_Hans 已补 tailscale.po）"
             echo "- Lucky（arm64 预编译）"
             echo "- NPU/CCI/NPPT 超频：Web 系统 - ZTE OC，20s 确认否则自动回滚"
